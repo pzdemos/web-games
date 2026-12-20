@@ -6,6 +6,7 @@
 
 | 游戏 | 包名 | 在线访问 | 构建产物 |
 |------|------|---------|---------|
+| 电报房·打字竞速 | —（单文件） | https://type.haoaiganfan.top | `/var/www/type` |
 | 拳皇 KOF | `@wg/kof` | https://kof.haoaiganfan.top | `/var/www/kof` |
 | 贪吃蛇 | `@wg/snake` | https://snake.haoaiganfan.top | `/var/www/snake` |
 | 2048 | `@wg/game2048` | https://2048.haoaiganfan.top | `/opt/game2048` |
@@ -19,6 +20,7 @@
 
 ## 非工程化成员
 
+- **`games/typing/`** — 电报房·打字竞速：`index.html` 单文件游戏本体（中英双语时间制竞速/速度曲线/本地战绩，部署 `/var/www/type`）
 - **`games/sokoban/`** — 推箱子：`index.html`（游戏本体，内嵌 57 关）+ `server.py`（stdlib 静态+进度 API，systemd `sokoban.service`，端口 2050）+ `pipeline/`（关卡生成管线：设计/随机生成/A* 求解验证/房间组合，产物已嵌入 index.html）
 - **`games/portal/`** — 游戏厅门户单文件源码
 
