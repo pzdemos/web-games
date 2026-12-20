@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>电报房 TELETYPE · 打字竞速</title>
+<meta name="description" content="午夜通讯社的电传打字机房——中英文双语打字竞速，实时速度、准确率与速度曲线。">
+<link rel="stylesheet" href="https://libs.haoaiganfan.top/fonts/fonts.css">
+<style>
+:root {
+  --font-mono: 'IBM Plex Mono', 'SF Mono', 'Menlo', 'Consolas', monospace;
+  --font-ui: 'IBM Plex Sans', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei', sans-serif;
+  --fs-mega: clamp(58px, 9vw, 92px);
+  --fs-h2: clamp(24px, 4vw, 34px);
+  --ease-out: cubic-bezier(.2, .9, .3, 1);
+}
+[data-theme="dark"] {
+  --bg: #141210;
+  --bg-raise: #1b1815;
+  --line: #2c2721;
+  --line-strong: #3d362d;
+  --ink: #e8e2d6;
+  --ink-dim: #8a8378;
+  --ink-faint: #56504a;
+  --amber: #e8a33d;
+  --amber-soft: rgba(232, 163, 61, .12);
+  --red: #d4574e;
+  --red-soft: rgba(212, 87, 78, .13);
+  --hit: #f4efe4;
+  --paper: #efe9db;
+  --shadow: rgba(0, 0, 0, .5);
+}
+[data-theme="light"] {
+  --bg: #f3efe6;
+  --bg-raise: #ebe5d8;
+  --line: #d8d1c2;
+  --line-strong: #bfb6a3;
+  --ink: #26221c;
+  --ink-dim: #7d766a;
+  --ink-faint: #a8a093;
+  --amber: #a8720f;
+  --amber-soft: rgba(168, 114, 15, .1);
+  --red: #b8362e;
+  --red-soft: rgba(184, 54, 46, .1);
+  --hit: #191510;
+  --paper: #fbf8f0;
+  --shadow: rgba(84, 70, 50, .18);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { height: 100%; }
+body {
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  -webkit-font-smoothing: antialiased;
+  transition: background .35s, color .35s;
+}
+::selection { background: var(--amber-soft); color: var(--ink); }
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 2px; }
+
+/* ---------- 噪点与灯 ---------- */
+.grain { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .5; }
+.lamp { position: fixed; left: 50%; top: -34vmax; width: 96vmax; height: 58vmax; transform: translateX(-50%);
+  pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse at center, rgba(232, 163, 61, .075), transparent 62%); }
+[data-theme="light"] .lamp { background: radial-gradient(ellipse at center, rgba(190, 140, 40, .1), transparent 60%); }
+
+.wrap { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 0 28px 60px; }
+
+/* ---------- 头部 ---------- */
+header { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 26px 0 8px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 13px; }
+.brand .mark { font-size: 21px; font-weight: 700; letter-spacing: 5px; }
+.brand .mark i { font-style: normal; color: var(--amber); }
+.brand .cn { font-family: var(--font-ui); font-size: 14px; letter-spacing: 6px; color: var(--ink-dim); }
+.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { padding: 7px 14px; font-size: 13px; letter-spacing: 1px; color: var(--ink-dim); font-family: var(--font-mono);
+  transition: background .18s, color .18s; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--amber-soft); color: var(--amber); font-weight: 600; }
+.seg button:hover:not(.on) { color: var(--ink); }
+.icon-btn { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 8px; display: grid; place-items: center;
+  color: var(--ink-dim); transition: color .18s, border-color .18s, background .18s; }
+.icon-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+.icon-btn.on { color: var(--amber); border-color: var(--amber); background: var(--amber-soft); }
+.icon-btn svg { width: 17px; height: 17px; }
+
+/* ---------- 状态排 ---------- */
+.stage { margin-top: 34px; }
+.stats { display: flex; align-items: flex-end; gap: 34px; flex-wrap: wrap; padding: 6px 2px 26px; }
+.mega { line-height: .92; }
+.mega b { font-size: var(--fs-mega); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -2px;
+  transition: color .3s; }
+.mega b.tick { animation: tick .16s var(--ease-out); }
+@keyframes tick { 40% { transform: translateY(-3px); } }
+.mega span { display: block; margin-top: 8px; font-size: 11px; letter-spacing: 4px; color: var(--ink-faint); }
+.mini { display: flex; gap: 30px; padding-bottom: 6px; margin-left: auto; flex-wrap: wrap; }
+.mini div { min-width: 62px; }
+.mini b { display: block; font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mini b.acc-low { color: var(--red); }
+.mini span { display: block; margin-top: 5px; font-size: 10px; letter-spacing: 3px; color: var(--ink-faint); }
+.mini b em { font-style: normal; font-size: 12px; color: var(--ink-dim); margin-left: 2px; }
+
+/* ---------- 文字区 ---------- */
+.desk { position: relative; border: 1px solid var(--line); border-radius: 14px; background: var(--bg-raise);
+  box-shadow: 0 18px 44px -18px var(--shadow); overflow: hidden; }
+.desk-shelf { display: flex; justify-content: space-between; align-items: center; padding: 11px 18px;
+  border-bottom: 1px dashed var(--line); font-size: 11px; letter-spacing: 2.5px; color: var(--ink-faint); }
+.desk-shelf .sent-count b { color: var(--amber); font-weight: 600; }
+.paper { position: relative; padding: 40px 44px 46px; min-height: 232px; cursor: text; }
+.line { font-size: clamp(19px, 2.6vw, 25px); line-height: 1.95; letter-spacing: .5px; word-break: break-all; }
+[data-lang="zh"] .line { font-family: var(--font-ui); font-weight: 500; letter-spacing: 1.5px; line-height: 2.1; }
+.line .ch { position: relative; color: var(--ink-faint); transition: color .1s; border-radius: 3px; }
+.line .ch.hit { color: var(--hit); }
+.line .ch.cursor { color: var(--amber); }
+.line .ch.cursor::after { content: ''; position: absolute; left: -1px; right: -1px; bottom: -4px; height: 2px;
+  background: var(--amber); animation: caret 1.1s steps(2) infinite; }
+.line .ch.err { color: var(--red); background: var(--red-soft); }
+.line .ch.err::after { background: var(--red); animation: none; }
+.line .ch.pop { animation: pop .18s var(--ease-out); }
+@keyframes pop { 45% { transform: translateY(-4px) scale(1.18); } }
+@keyframes caret { 50% { opacity: .15; } }
+.line .ch.sp { white-space: pre; }
+
+.preview { position: absolute; left: 44px; bottom: 12px; right: 44px; font-size: 13px; color: var(--ink-dim);
+  font-family: var(--font-ui); letter-spacing: 1px; height: 18px; overflow: hidden; white-space: nowrap;
+  text-overflow: ellipsis; display: none; }
+.preview.show { display: block; }
+.preview i { font-style: normal; color: var(--amber); }
+
+.hint { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px; }
+.hint p { font-family: var(--font-ui); color: var(--ink-dim); font-size: 14px; line-height: 2; max-width: 420px; }
+.hint p b { color: var(--amber); font-weight: 600; }
+.hint kbd { font-family: var(--font-mono); border: 1px solid var(--line-strong); border-radius: 5px; padding: 1px 7px;
+  font-size: 12px; color: var(--ink); }
+
+#kb { position: absolute; opacity: 0; width: 2px; height: 2px; left: 40px; top: 40px; border: none; background: none;
+  color: transparent; caret-color: transparent; }
+#kb:focus-visible { outline: none; }
+
+/* ---------- 纸带 ---------- */
+.tape { margin-top: 26px; display: flex; align-items: center; gap: 16px; }
+.tape-reel { flex: 1; height: 30px; border: 1px solid var(--line); border-radius: 6px; position: relative; overflow: hidden;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 22px, var(--line) 22px 23px) center / 100% 46% no-repeat,
+    var(--bg-raise); }
+.tape-used { position: absolute; inset: 0; width: 0%; background: var(--amber-soft); border-right: 2px solid var(--amber);
+  transition: width .25s linear; }
+.tape-time { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-dim); min-width: 74px; text-align: right; }
+.tape-time b { color: var(--ink); font-weight: 600; font-size: 15px; }
+
+/* ---------- 结算 ---------- */
+.overlay { position: fixed; inset: 0; z-index: 30; background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: blur(7px); display: none; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 7vh 20px 40px; }
+.overlay.show { display: flex; }
+.result { position: relative; width: min(680px, 100%); background: var(--bg-raise); border: 1px solid var(--line-strong);
+  border-radius: 18px; padding: 40px 44px 36px; box-shadow: 0 40px 90px -20px var(--shadow);
+  animation: slideup .4s var(--ease-out); }
+@keyframes slideup { from { opacity: 0; transform: translateY(36px); } }
+.result .r-head { font-size: 11px; letter-spacing: 4px; color: var(--ink-faint); }
+.result .r-wpm { margin-top: 14px; font-size: clamp(56px, 8vw, 84px); font-weight: 700; letter-spacing: -2px;
+  font-variant-numeric: tabular-nums; line-height: 1; }
+.result .r-wpm em { font-style: normal; font-size: 15px; letter-spacing: 3px; color: var(--ink-dim); margin-left: 10px; }
+.result .r-wpm .newbest { display: inline-block; vertical-align: super; font-size: 11px; letter-spacing: 2px;
+  color: var(--amber); border: 1px solid var(--amber); border-radius: 99px; padding: 3px 10px; margin-left: 14px; }
+.r-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin-top: 30px; background: var(--line);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.r-grid > div { background: var(--bg-raise); padding: 14px 16px; }
+.r-grid b { display: block; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.r-grid b.bad { color: var(--red); }
+.r-grid span { display: block; margin-top: 5px; font-size: 10px; letter-spacing: 2.5px; color: var(--ink-faint); }
+.r-curve { margin-top: 26px; }
+.r-curve h4, .r-hist h4 { font-size: 11px; letter-spacing: 3px; color: var(--ink-faint); margin-bottom: 10px; }
+.r-curve svg { width: 100%; height: auto; display: block; }
+.r-best { margin-top: 20px; font-size: 13px; color: var(--ink-dim); font-family: var(--font-ui); }
+.r-best b { color: var(--amber); font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+.r-hist { margin-top: 24px; }
+.r-hist table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.r-hist td { padding: 7px 4px; border-top: 1px dashed var(--line); color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.r-hist tr.cur td { color: var(--amber); }
+.r-hist td:first-child { color: var(--ink-faint); }
+.r-hist td b { color: var(--ink); font-weight: 600; }
+.r-actions { display: flex; gap: 12px; margin-top: 30px; align-items: center; }
+.btn-main { flex: 1; padding: 14px; border: 1px solid var(--amber); border-radius: 10px; color: var(--amber);
+  background: var(--amber-soft); font-size: 15px; font-weight: 600; letter-spacing: 3px;
+  transition: transform .15s var(--ease-out), background .2s; }
+.btn-main:hover { background: color-mix(in srgb, var(--amber) 18%, transparent); }
+.btn-main:active { transform: translateY(1px); }
+.r-esc { font-size: 12px; color: var(--ink-faint); letter-spacing: 1px; }
+.r-esc kbd { font-family: var(--font-mono); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 6px; }
+
+.stamp { position: absolute; top: 26px; right: 34px; width: 112px; height: 112px; border: 2.5px double var(--amber);
+  border-radius: 50%; display: grid; place-items: center; text-align: center; color: var(--amber);
+  transform: rotate(-9deg); opacity: .88; animation: stamp .45s cubic-bezier(.34, 1.4, .5, 1) .25s backwards; }
+.stamp.fail { border-color: var(--red); color: var(--red); }
+.stamp .s-in { border: 1px solid currentColor; border-radius: 50%; width: 96px; height: 96px; display: grid; place-content: center; gap: 2px; }
+.stamp b { font-family: var(--font-ui); font-size: 16px; letter-spacing: 5px; font-weight: 700; text-indent: 5px; }
+.stamp span { font-size: 8.5px; letter-spacing: 2px; }
+@keyframes stamp { from { opacity: 0; transform: rotate(-9deg) scale(1.7); } }
+
+footer { margin-top: 54px; text-align: center; font-size: 11px; letter-spacing: 2px; color: var(--ink-faint); }
+footer a { color: var(--ink-dim); text-decoration: none; border-bottom: 1px solid var(--line-strong); }
+footer a:hover { color: var(--amber); border-color: var(--amber); }
+
+@media (max-width: 640px) {
+  .wrap { padding: 0 16px 44px; }
+  header { padding-top: 18px; }
+  .brand .cn { display: none; }
+  .controls { width: 100%; justify-content: flex-start; gap: 8px; }
+  .seg button { padding: 7px 10px; font-size: 12px; }
+  .stage { margin-top: 22px; }
+  .stats { gap: 20px; }
+  .mini { gap: 16px; margin-left: 0; width: 100%; }
+  .mini div { min-width: 0; flex: 1; }
+  .paper { padding: 26px 20px 34px; min-height: 190px; }
+  .preview { left: 20px; right: 20px; }
+  .r-grid { grid-template-columns: repeat(2, 1fr); }
+  .result { padding: 28px 22px 26px; }
+  .stamp { top: 14px; right: 14px; width: 86px; height: 86px; }
+  .stamp .s-in { width: 72px; height: 72px; }
+  .stamp b { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+}
+</style>
+</head>
+<body>
+<div class="lamp"></div>
+<svg class="grain" aria-hidden="true"><filter id="gn"><feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope="0.05"/></feComponentTransfer></filter><rect width="100%" height="100%" filter="url(#gn)"/></svg>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="mark">TELE<i>·</i>TYPE</div>
+      <div class="cn">电报房 · 打字竞速</div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="segLang" role="group" aria-label="语言">
+        <button data-v="zh">中文</button><button data-v="en">EN</button>
+      </div>
+      <div class="seg" id="segDur" role="group" aria-label="时长">
+        <button data-v="15">15s</button><button data-v="30">30s</button><button data-v="60">60s</button><button data-v="120">120s</button>
+      </div>
+      <button class="icon-btn" id="btnSound" aria-label="音效开关" title="音效">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.2 9.2 0 0 1 0 13"/></svg>
+      </button>
+      <button class="icon-btn" id="btnTheme" aria-label="明暗切换" title="日班 / 夜班">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M12 3.5a8.5 8.5 0 0 1 0 17" fill="currentColor" stroke="none" opacity=".28"/></svg>
+      </button>
+      <button class="icon-btn" id="btnReset" aria-label="重开一局" title="重开 (Esc)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 1 2.5 6"/><path d="M3.5 13.5V18h4.5"/><path d="M3.8 18A8.5 8.5 0 0 0 12 20.5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="stats">
+      <div class="mega"><b id="stSpeed">0</b><span id="stSpeedLabel">WORDS / MIN</span></div>
+      <div class="mini">
+        <div><b id="stAcc">100<em>%</em></b><span>准确率</span></div>
+        <div><b id="stCombo">0<em>×</em></b><span>连击</span></div>
+        <div><b id="stErr">0</b><span>误击</span></div>
+      </div>
+    </div>
+
+    <div class="desk" data-lang="zh">
+      <div class="desk-shelf">
+        <span>DISPATCH · 本班稿件</span>
+        <span class="sent-count">已发 <b id="stSent">0</b> 行</span>
+      </div>
+      <div class="paper" id="paper">
+        <div class="line" id="lineEl" aria-hidden="true"></div>
+        <div class="preview" id="previewEl"></div>
+        <input id="kb" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="输入区">
+        <div class="hint" id="hintEl">
+          <p id="hintText">点按此处，照着稿件<b>逐字输入</b>——第一键落下，计时开始。<br>按 <kbd>Esc</kbd> 随时重开一局。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="tape">
+      <div class="tape-reel"><div class="tape-used" id="tapeUsed"></div></div>
+      <div class="tape-time">剩 <b id="stTime">--</b>s</div>
+    </div>
+  </main>
+
+  <footer>TELETYPE · 午夜通讯社的电传打字机房 —— <a href="https://games.haoaiganfan.top" target="_blank" rel="noopener">游戏厅</a> 出品</footer>
+</div>
+
+<div class="overlay" id="overlayEl" role="dialog" aria-modal="true" aria-label="本局结算">
+  <div class="result">
+    <div class="stamp" id="stampEl"><div class="s-in"><b id="stampWord">已译发</b><span id="stampSub">TELETYPE DESK</span></div></div>
+    <div class="r-head" id="rMeta">EN · 30S · 准确率 96%</div>
+    <div class="r-wpm"><span id="rSpeed">0</span><em id="rSpeedUnit">WPM</em><span class="newbest" id="rNewBest" hidden>新纪录</span></div>
+    <div class="r-grid">
+      <div><b id="rAcc">0%</b><span>准确率</span></div>
+      <div><b id="rChars">0</b><span id="rCharsLabel">正确字符</span></div>
+      <div><b id="rErr" class="bad">0</b><span>误击</span></div>
+      <div><b id="rCombo">0</b><span>最高连击</span></div>
+    </div>
+    <div class="r-curve"><h4>速度曲线 · 每秒采样</h4><svg id="curveSvg" viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+    <div class="r-best" id="rBest"></div>
+    <div class="r-hist"><h4>最近战绩 · 本机存档</h4><table id="histTable"></table></div>
+    <div class="r-actions">
+      <button class="btn-main" id="btnAgain">再来一班</button>
+      <span class="r-esc">或按 <kbd>Esc</kbd></span>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ============ 稿件库 ============ */
+const EN_SENTENCES = [
+  "The wire hums before dawn as the night editor sorts the morning dispatch.",
+  "A steady hand beats a fast one, and the fastest hands are steady and calm.",
+  "The press waits for no one, and the ink dries whether you are ready or not.",
+  "News travels at the speed of a keystroke now, not at the speed of a train.",
+  "The old telegraph room smelled of paper, ink, and warm vacuum tubes.",
+  "Type the line, check the line, then send it before the clock runs out.",
+  "A good editor reads every sentence twice and trusts none of them once.",
+  "The morning edition carries the weight of every word typed overnight.",
+  "Rain tapped the windows while the machines clattered out the evening wire.",
+  "Accuracy is a habit, and habits are built one careful keystroke at a time.",
+  "The city wakes to headlines it never saw being typed in the dark.",
+  "Keep your wrists loose, your eyes forward, and your rhythm steady.",
+  "The wire never sleeps; it only changes shifts at dawn and dusk.",
+  "A rushed sentence shows its seams, but a patient one reads like silk.",
+  "Somewhere a printer is warming up for the first edition of the day.",
+  "The red pencil finds every letter you were too proud to double check.",
+  "Good typing feels less like striking keys and more like playing a piano.",
+  "The story breaks at midnight and the newsroom lights flick on.",
+  "Speed without accuracy is just a fast way to rewrite everything.",
+  "The last tram rattles past while the wire prints its final page.",
+  "Learn the keyboard once and let your fingers remember it forever.",
+  "Every dispatch begins with a single confident keystroke.",
+  "The clock above the door keeps time for the whole building.",
+  "Coffee cools fast in a newsroom, and sentences cool even faster.",
+  "The best writers edit themselves; the best typists never look down.",
+  "Wind rattles the blinds as the deadline marches closer.",
+  "Read one word ahead, type the current one, and trust your hands.",
+  "The paper rolls in, the words pour out, and the world reads on.",
+  "A calm desk, a bright lamp, and a clean page: that is the whole craft.",
+  "The night shift types the world awake before sunrise.",
+  "Practice is invisible on the page but obvious in the hands.",
+  "Every typo on the wire is a small coin paid to hurry.",
+  "The machines rest only when the morning edition is safe in print.",
+  "Type what you see, not what you expect to see.",
+  "The glow of the monitor is the new lamplight of the newsroom.",
+  "Deadlines are honest; they never negotiate and never forgive.",
+  "Fingers find letters the way rivers find the sea, without looking.",
+  "The rumour runs faster than the story and the correction runs last.",
+  "Stamp the page, ring the bell, and call it a night.",
+  "Between two keystrokes lives a small silence called rhythm.",
+];
+const ZH_SENTENCES = [
+  "清晨的译电室里，纸带从机器里缓缓吐出，带着淡淡的油墨味道。",
+  "手指要稳，节奏要匀，眼睛永远比光标早一个字。",
+  "稿纸上的每一个字，都是深夜里一次认真的敲击。",
+  "时限是一堵墙，心急的人撞墙，镇定的人翻墙。",
+  "电报房里没有等来的消息，只有敲出来的消息。",
+  "灯下的打字员把黑夜一行一行地敲成清晨。",
+  "快而不准，等于把同一句话打两遍。",
+  "先看清字，再落指；宁可慢半拍，不要错一字。",
+  "机器可以换，键盘上的功夫换不掉。",
+  "每一次退格，都是向粗心交的一次学费。",
+  "好的打字员不看键盘，如同好的琴手不看琴弦。",
+  "屋外落雨，屋内机声，稿子一行行变厚。",
+  "时间不会等人，但字会陪你到天亮。",
+  "长句如长路，分段呼吸，一路走稳。",
+  "熟练不是速度，是省下每一次犹豫。",
+  "城市醒来之前，标题已经在夜里敲好了。",
+  "指尖的节奏，是这间屋子里唯一的心跳。",
+  "稿子发完的那一刻，打字机轻轻叹了口气。",
+  "认真打完这一行，胜过慌张打完十行。",
+  "窗外的电车驶过，纸带上的针孔记下了这一秒。",
+  "床前明月光，疑是地上霜。",
+  "海内存知己，天涯若比邻。",
+  "会当凌绝顶，一览众山小。",
+  "随风潜入夜，润物细无声。",
+  "采菊东篱下，悠然见南山。",
+  "大漠孤烟直，长河落日圆。",
+  "春眠不觉晓，处处闻啼鸟。",
+  "白日依山尽，黄河入海流。",
+  "落霞与孤鹜齐飞，秋水共长天一色。",
+  "纸上得来终觉浅，绝知此事要躬行。",
+  "问渠那得清如许，为有源头活水来。",
+  "山重水复疑无路，柳暗花明又一村。",
+  "沉舟侧畔千帆过，病树前头万木春。",
+  "千里之行，始于足下。",
+  "知之为知之，不知为不知，是知也。",
+  "三人行，必有我师焉。",
+  "学而不思则罔，思而不学则殆。",
+  "天行健，君子以自强不息。",
+  "不积跬步，无以至千里。",
+  "路漫漫其修远兮，吾将上下而求索。",
+];
+
+/* ============ 偏好 ============ */
+const PREF_KEY = 'teletype.pref', HIST_KEY = 'teletype.history', BEST_KEY = 'teletype.best';
+const pref = Object.assign({ lang: 'zh', dur: 30, theme: 'dark', sound: false }, load(PREF_KEY));
+function load(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+
+/* ============ DOM ============ */
+const $ = id => document.getElementById(id);
+const lineEl = $('lineEl'), kb = $('kb'), paper = $('paper'), hintEl = $('hintEl'), hintText = $('hintText');
+const previewEl = $('previewEl'), overlayEl = $('overlayEl');
+const stSpeed = $('stSpeed'), stSpeedLabel = $('stSpeedLabel'), stAcc = $('stAcc'), stCombo = $('stCombo'), stErr = $('stErr');
+const stTime = $('stTime'), stSent = $('stSent'), tapeUsed = $('tapeUsed');
+
+/* ============ 状态 ============ */
+let queue = [];
+let sentence = '';
+let pos = 0;                 // ZH: 已确认字符数 / EN: 已推进字符数
+let running = false;   // 计时中
+let armed = true;      // 等待首发（首发即 startTimers）
+let startAt = 0, endAt = 0, timer = null, sampleTimer = null, lastSampleSec = -1;
+let correct = 0, errors = 0, combo = 0, maxCombo = 0, sentDone = 0;
+let samples = [];
+let composing = false, errFlagged = false;
+
+/* ============ 稿件队列 ============ */
+function shuffle(a) { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [r[i], r[j]] = [r[j], r[i]]; } return r; }
+function nextSentence() {
+  if (!queue.length) queue = shuffle(pref.lang === 'zh' ? ZH_SENTENCES : EN_SENTENCES);
+  const s = queue.pop();
+  return s;
+}
+
+/* ============ 渲染 ============ */
+function renderLine() {
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < sentence.length; i++) {
+    const sp = document.createElement('span');
+    sp.className = 'ch' + (sentence[i] === ' ' ? ' sp' : '');
+    if (i < pos) sp.classList.add('hit');
+    else if (i === pos) sp.classList.add('cursor');
+    sp.textContent = sentence[i];
+    frag.appendChild(sp);
+  }
+  lineEl.textContent = '';
+  lineEl.appendChild(frag);
+}
+function charAt(i) { return lineEl.children[i]; }
+function popChar(i) { const el = charAt(i); if (el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
+
+/* ============ 音效（Web Audio 合成打字机声） ============ */
+let AC = null;
+function ac() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; }
+function noiseBurst(dur, freq, gainV, when = 0) {
+  const ctx = ac(), n = ctx.sampleRate * dur, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.1;
+  const g = ctx.createGain(); g.gain.value = gainV;
+  src.connect(f).connect(g).connect(ctx.destination);
+  src.start(ctx.currentTime + when);
+}
+function tone(freq, dur, gainV, type = 'sine', when = 0) {
+  const ctx = ac(), o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(gainV, ctx.currentTime + when);
+  g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + when + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(ctx.currentTime + when); o.stop(ctx.currentTime + when + dur);
+}
+function sfxHit() { if (!pref.sound) return; try { noiseBurst(.03, 2400, .16); tone(190, .03, .05, 'square'); } catch {} }
+function sfxErr() { if (!pref.sound) return; try { noiseBurst(.05, 900, .2); tone(120, .09, .1, 'square'); } catch {} }
+function sfxSent() { if (!pref.sound) return; try { tone(1318, .3, .09); tone(1760, .34, .06, 'sine', .07); } catch {} }
+function sfxEnd() { if (!pref.sound) return; try { tone(523, .16, .1); tone(659, .16, .1, 'sine', .13); tone(784, .3, .1, 'sine', .26); } catch {} }
+
+/* ============ 计速 ============ */
+function elapsedMin() { return Math.max((performance.now() - startAt) / 60000, 1 / 60000); }
+function speedNow() {
+  if (!running) return 0;
+  return pref.lang === 'zh' ? Math.round(correct / elapsedMin()) : Math.round(correct / 5 / elapsedMin());
+}
+function accNow() { const t = correct + errors; return t ? Math.max(Math.round(correct / t * 100), 0) : 100; }
+function speedUnit() { return pref.lang === 'zh' ? '字/分' : 'WPM'; }
+
+function startTimers() {
+  running = true; armed = false;
+  startAt = performance.now(); endAt = startAt + pref.dur * 1000;
+  samples = []; lastSampleSec = -1; correct = 0; errors = 0; combo = 0; maxCombo = 0; sentDone = 0; pos = 0;
+  hintEl.style.display = 'none';
+  timer = setInterval(tick, 100);
+  sampleTimer = setInterval(() => {
+    const s = Math.floor((performance.now() - startAt) / 1000);
+    if (s !== lastSampleSec && s > 0) { lastSampleSec = s; samples.push(speedNow()); }
+  }, 120);
+}
+function tick() {
+  const remain = Math.max(0, Math.ceil((endAt - performance.now()) / 1000));
+  stTime.textContent = remain;
+  stSpeed.textContent = speedNow();
+  stAcc.innerHTML = accNow() + '<em>%</em>';
+  stAcc.classList.toggle('acc-low', accNow() < 80);
+  stCombo.innerHTML = maxCombo + '<em>×</em>';
+  stErr.textContent = errors;
+  tapeUsed.style.width = Math.min(100, (performance.now() - startAt) / (pref.dur * 1000) * 100) + '%';
+  if (performance.now() >= endAt) finish();
+}
+function resetStats() {
+  stSpeed.textContent = '0'; stAcc.innerHTML = '100<em>%</em>'; stCombo.innerHTML = '0<em>×</em>';
+  stErr.textContent = '0'; stTime.textContent = pref.dur; tapeUsed.style.width = '0%';
+  stSpeedLabel.textContent = pref.lang === 'zh' ? 'CHARS / MIN 字每分' : 'WORDS / MIN';
+}
+function speedLabelSync() {
+  stSpeedLabel.textContent = pref.lang === 'zh' ? 'CHARS / MIN 字每分' : 'WORDS / MIN';
+}
+
+/* ============ 开局 / 重开 ============ */
+function newRound() {
+  stopTimers();
+  overlayEl.classList.remove('show');
+  queue = shuffle(pref.lang === 'zh' ? ZH_SENTENCES : EN_SENTENCES);
+  sentence = nextSentence(); pos = 0; composing = false; errFlagged = false;
+  correct = 0; errors = 0; combo = 0; maxCombo = 0; sentDone = 0;
+  document.querySelector('.desk').dataset.lang = pref.lang;
+  kb.value = '';
+  previewEl.classList.remove('show');
+  renderLine();
+  resetStats();
+  hintText.innerHTML = pref.lang === 'zh'
+    ? '点按此处，用输入法照着稿件<b>逐字录入</b>——第一下敲击即开始计时。<br>按 <kbd>Esc</kbd> 随时重开一局。'
+    : 'Click here and <b>type the dispatch</b> exactly as shown — the clock starts on your first keystroke.<br>Press <kbd>Esc</kbd> to restart.';
+  hintEl.style.display = '';
+  running = false; armed = true;
+  speedLabelSync();
+}
+function stopTimers() { clearInterval(timer); clearInterval(sampleTimer); timer = null; sampleTimer = null; running = false; armed = false; }
+
+/* ============ EN 输入 ============ */
+function enFeed(text) {
+  if (armed) startTimers();
+  else if (!running) return;
+  for (const c of text) {
+    if (!c) continue;
+    if (pos >= sentence.length) { nextEnSentence(); continue; }
+    if (c === sentence[pos]) {
+      const el = charAt(pos);
+      el.classList.remove('err', 'cursor'); el.classList.add('hit', 'pop');
+      pos++; correct++; combo++;
+      if (combo > maxCombo) maxCombo = combo;
+      popChar(pos - 1); sfxHit();
+      if (pos >= sentence.length) nextEnSentence();
+      else charAt(pos).classList.add('cursor');
+      bumpSpeed();
+    } else {
+      errors++; combo = 0; sfxErr();
+      const el = charAt(pos);
+      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('err');
+      updateMinor();
+    }
+  }
+}
+function nextEnSentence() {
+  sentDone++; stSent.textContent = sentDone; sfxSent();
+  sentence = nextSentence(); pos = 0;
+  renderLine(); charAt(0).classList.add('cursor');
+}
+
+/* ============ ZH 输入（composition 感知） ============ */
+function zhSync() {
+  if (armed) startTimers();
+  else if (!running) return;
+  const v = kb.value;
+  const rest = sentence.slice(pos);
+  let k = 0;
+  const vArr = Array.from(v), rArr = Array.from(rest);
+  while (k < vArr.length && k < rArr.length && vArr[k] === rArr[k]) k++;
+  if (k > 0) {
+    if (composing) { previewRender(v); return; }
+    for (let i = 0; i < k; i++) {
+      const el = charAt(pos);
+      el.classList.remove('err', 'cursor'); el.classList.add('hit', 'pop');
+      pos++; correct++; combo++;
+      if (combo > maxCombo) maxCombo = combo;
+      popChar(pos - 1);
+    }
+    sfxHit();
+    kb.value = vArr.slice(k).join('');
+    errFlagged = false;
+    bumpSpeed();
+    if (pos >= sentence.length) { zhNextSentence(); return; }
+    charAt(pos).classList.add('cursor');
+  }
+  const tail = kb.value;
+  if (tail.length) {
+    previewRender(tail);
+    if (!composing && !errFlagged && tail.length >= 1) {
+      errFlagged = true; errors++; combo = 0; sfxErr();
+      const el = charAt(Math.min(pos, sentence.length - 1));
+      el.classList.add('err');
+      updateMinor();
+    }
+  } else {
+    previewEl.classList.remove('show');
+    if (!composing) {
+      errFlagged = false;
+      const el = charAt(Math.min(pos, sentence.length - 1));
+      el.classList.remove('err');
+    }
+  }
+}
+function previewRender(t) {
+  previewEl.innerHTML = '';
+  const i = document.createElement('i'); i.textContent = t;
+  previewEl.appendChild(i);
+  previewEl.classList.add('show');
+}
+function zhNextSentence() {
+  previewEl.classList.remove('show');
+  sentDone++; stSent.textContent = sentDone; sfxSent();
+  kb.value = '';
+  sentence = nextSentence(); pos = 0; errFlagged = false;
+  renderLine(); charAt(0).classList.add('cursor');
+}
+
+function bumpSpeed() {
+  stSpeed.textContent = speedNow();
+  stSpeed.classList.remove('tick'); void stSpeed.offsetWidth; stSpeed.classList.add('tick');
+  updateMinor();
+}
+function updateMinor() {
+  stAcc.innerHTML = accNow() + '<em>%</em>';
+  stAcc.classList.toggle('acc-low', accNow() < 80);
+  stCombo.innerHTML = maxCombo + '<em>×</em>';
+  stErr.textContent = errors;
+}
+
+/* ============ 结算 ============ */
+function finish() {
+  const spd = speedNow(), acc = accNow();
+  stopTimers();
+  kb.blur();
+  previewEl.classList.remove('show');
+  const rec = {
+    lang: pref.lang, dur: pref.dur, speed: spd, acc,
+    correct, errors, combo: maxCombo, sent: sentDone,
+    date: new Date().toISOString(), t: Date.now(),
+  };
+  let hist = load(HIST_KEY);
+  if (!Array.isArray(hist)) hist = [];
+  hist.unshift(rec); save(HIST_KEY, hist.slice(0, 60));
+  const best = load(BEST_KEY);
+  const bk = pref.lang + '.' + pref.dur;
+  const prev = best[bk];
+  const isBest = !prev || spd > prev.speed;
+  if (isBest) { best[bk] = { speed: spd, acc }; save(BEST_KEY, best); }
+
+  $('rMeta').textContent = (pref.lang === 'zh' ? '中文' : 'EN') + ' · ' + pref.dur + 'S · 已发 ' + sentDone + ' 行';
+  $('rSpeed').textContent = spd;
+  $('rSpeedUnit').textContent = speedUnit();
+  $('rNewBest').hidden = !isBest;
+  $('rAcc').textContent = acc + '%';
+  $('rChars').textContent = correct;
+  $('rCharsLabel').textContent = pref.lang === 'zh' ? '正确字数' : '正确字符';
+  $('rErr').textContent = errors;
+  $('rCombo').textContent = maxCombo;
+  const fail = spd <= 0;
+  $('stampEl').classList.toggle('fail', fail);
+  $('stampWord').textContent = fail ? '作废' : (pref.lang === 'zh' ? '已译发' : 'SENT');
+  $('stampSub').textContent = fail ? 'VOID' : spd + ' ' + (pref.lang === 'zh' ? '字/分' : 'WPM');
+  drawCurve();
+  renderBestLine(prev, isBest, spd);
+  renderHist(rec.t);
+  overlayEl.classList.add('show');
+  sfxEnd();
+}
+function drawCurve() {
+  const svg = $('curveSvg');
+  const W = 600, H = 150, pad = 8;
+  let html = '';
+  const cs = getComputedStyle(document.documentElement);
+  const amber = cs.getPropertyValue('--amber').trim(), line = cs.getPropertyValue('--line').trim();
+  for (let i = 1; i <= 2; i++) {
+    const y = pad + (H - pad * 2) * i / 3;
+    html += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="${line}" stroke-width="1" stroke-dasharray="3 5"/>`;
+  }
+  if (samples.length >= 2) {
+    const mx = Math.max(...samples, 1), my = Math.max(Math.round(mx * 1.12), 10);
+    const pts = samples.map((v, i) => {
+      const x = pad + (W - pad * 2) * i / (samples.length - 1);
+      const y = H - pad - (H - pad * 2) * (v / my);
+      return [x, y];
+    });
+    const poly = pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    const area = pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')
+      + ` ${W - pad},${H - pad} ${pad},${H - pad}`;
+    html += `<polygon points="${area}" fill="${amber}" opacity=".1"/>`;
+    html += `<polyline points="${poly}" fill="none" stroke="${amber}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    for (const p of pts) html += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.4" fill="${amber}"/>`;
+    html += `<text x="${pad + 2}" y="${pad + 12}" font-size="11" fill="${cs.getPropertyValue('--ink-faint').trim()}" font-family="monospace">peak ${mx} ${speedUnit()}</text>`;
+  } else {
+    html += `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="13" fill="${cs.getPropertyValue('--ink-faint').trim()}" font-family="monospace">时间太短，曲线未成形</text>`;
+  }
+  svg.innerHTML = html;
+}
+function renderBestLine(prev, isBest, spd) {
+  const el = $('rBest');
+  const bk = load(BEST_KEY)[pref.lang + '.' + pref.dur];
+  if (!bk) { el.innerHTML = ''; return; }
+  el.innerHTML = isBest
+    ? `本班电文刷新了你的纪录 —— ${pref.lang === 'zh' ? '中文' : '英文'} ${pref.dur}s 最佳：<b>${spd}</b> ${speedUnit()}`
+    : `${pref.lang === 'zh' ? '中文' : '英文'} ${pref.dur}s 个人最佳：<b>${bk.speed}</b> ${speedUnit()}（本次差 ${Math.max(bk.speed - spd, 0)}）`;
+}
+function renderHist(curT) {
+  const hist = load(HIST_KEY).slice(0, 8);
+  const tb = $('histTable');
+  if (!hist.length) { tb.innerHTML = '<tr><td>还没有记录，打下第一班电文吧</td><td></td><td></td><td></td></tr>'; return; }
+  tb.innerHTML = hist.map(h => {
+    const d = new Date(h.date);
+    const ds = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    return `<tr${h.t === curT ? ' class="cur"' : ''}><td>${ds}</td><td>${h.lang === 'zh' ? '中文' : 'EN'} ${h.dur}s</td><td><b>${h.speed}</b> ${h.lang === 'zh' ? '字/分' : 'WPM'}</td><td>${h.acc}%</td></tr>`;
+  }).join('');
+}
+
+/* ============ 事件 ============ */
+kb.addEventListener('compositionstart', () => { composing = true; });
+kb.addEventListener('compositionend', () => { composing = false; zhSync(); });
+kb.addEventListener('input', () => {
+  if (pref.lang === 'zh') zhSync();
+  else { const v = kb.value; kb.value = ''; enFeed(v); }
+});
+paper.addEventListener('pointerdown', e => {
+  if (e.target.closest('input')) return;
+  e.preventDefault();   // 防止默认行为把焦点从 kb 夺走（目标不可聚焦会 blur 到 body）
+  kb.focus({ preventScroll: true });
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.preventDefault(); newRound(); return; }
+  if (e.target === kb) return;
+  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    kb.focus({ preventScroll: true });
+  }
+});
+
+function segWire(id, key, cb) {
+  const seg = $(id);
+  const sync = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(pref[key])));
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    pref[key] = key === 'dur' ? Number(b.dataset.v) : b.dataset.v;
+    save(PREF_KEY, pref); sync(); if (cb) cb();
+  });
+  sync();
+}
+segWire('segLang', 'lang', () => { newRound(); kb.blur(); });
+segWire('segDur', 'dur', () => { newRound(); kb.blur(); });
+
+const btnSound = $('btnSound');
+function syncSound() { btnSound.classList.toggle('on', pref.sound); }
+btnSound.addEventListener('click', () => { pref.sound = !pref.sound; save(PREF_KEY, pref); syncSound(); if (pref.sound) sfxHit(); });
+const btnTheme = $('btnTheme');
+function syncTheme() { document.documentElement.dataset.theme = pref.theme; }
+btnTheme.addEventListener('click', () => { pref.theme = pref.theme === 'dark' ? 'light' : 'dark'; save(PREF_KEY, pref); syncTheme(); });
+$('btnReset').addEventListener('click', () => { newRound(); kb.blur(); });
+$('btnAgain').addEventListener('click', () => { newRound(); kb.focus({ preventScroll: true }); });
+
+/* ============ 启动 ============ */
+syncTheme(); syncSound();
+newRound();
+kb.blur();
+</script>
+</body>
+</html>
