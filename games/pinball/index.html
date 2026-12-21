@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ASTRO PINBALL · 星际弹珠</title>
+<meta name="description" content="1962 海滨游戏厅的太空时代弹珠机：自研物理引擎、推进器 bumpers、任务靶标、甩击挡板、蓄力发射，三球制街机规则。">
+<link rel="stylesheet" href="https://libs.haoaiganfan.top/fonts/fonts.css">
+<style>
+:root {
+  --paper: #f2e9d5;
+  --paper-deep: #e9dec2;
+  --ink: #17141f;
+  --cab: #1e2a4a;
+  --cab-deep: #141d36;
+  --red: #d94f30;
+  --teal: #2e8b8b;
+  --mustard: #e8b84b;
+  --cream: #f2e9d5;
+  --dim: #6f675a;
+  --shadow: 4px 4px 0 var(--ink);
+  --shadow-sm: 3px 3px 0 var(--ink);
+}
+[data-theme="dark"] {
+  --paper: #171321;
+  --paper-deep: #1e1930;
+  --ink: #f2e9d5;
+  --cab: #1e2a4a;
+  --cab-deep: #141d36;
+  --dim: #9a8f7e;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Space Grotesk', 'IBM Plex Mono', monospace;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  transition: background .35s;
+  touch-action: manipulation;
+}
+::selection { background: var(--mustard); color: var(--ink); }
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+
+.wrap { max-width: 760px; margin: 0 auto; padding: 22px 16px 46px; }
+
+/* ---------- 背板 ---------- */
+.backglass {
+  position: relative; background: var(--cab); border: 3px solid var(--ink); border-radius: 16px;
+  box-shadow: var(--shadow); padding: 18px 22px 16px; overflow: hidden;
+}
+.backglass .stars { position: absolute; inset: 0; pointer-events: none; opacity: .85; }
+.bg-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.title-block { display: flex; align-items: center; gap: 14px; }
+.rocket { flex: 0 0 auto; }
+h1 { color: var(--cream); font-size: clamp(24px, 5.2vw, 40px); font-weight: 700; letter-spacing: 2px; line-height: 1.02; }
+h1 .zh { display: block; font-family: 'ZCOOL KuaiLe', 'Space Grotesk', sans-serif; font-size: .52em; letter-spacing: 6px; color: var(--mustard); margin-top: 5px; }
+.badge-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { background: var(--red); color: var(--cream); border: 2.5px solid var(--ink); border-radius: 8px;
+  padding: 5px 11px; font-size: 12px; font-weight: 700; letter-spacing: 2px; box-shadow: var(--shadow-sm); }
+.chip.teal { background: var(--teal); }
+
+/* 计分板 */
+.scoreboard { position: relative; margin-top: 14px; display: grid; grid-template-columns: 1fr auto auto; gap: 10px; }
+.led {
+  background: #0c1226; border: 2.5px solid var(--ink); border-radius: 10px; padding: 8px 14px 7px;
+  box-shadow: inset 0 3px 10px rgba(0,0,0,.55); min-width: 0;
+}
+.led span { display: block; font-size: 10px; letter-spacing: 3px; color: #5a6ea6; margin-bottom: 2px; }
+.led b { display: block; font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums;
+  font-size: clamp(20px, 4.6vw, 30px); font-weight: 700; color: var(--mustard); text-shadow: 0 0 12px rgba(232,184,75,.4); }
+.led.mid b { color: #7fd8d8; text-shadow: 0 0 12px rgba(127,216,216,.4); }
+.led.right { text-align: right; }
+.led.right b { color: var(--red); text-shadow: 0 0 12px rgba(217,79,48,.45); }
+
+/* 任务灯 */
+.missions { margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.missions .lab { font-size: 11px; letter-spacing: 3px; color: var(--dim); font-weight: 600; }
+.mission { width: 20px; height: 20px; border: 2.5px solid var(--ink); border-radius: 6px; background: var(--paper-deep);
+  display: grid; place-items: center; transition: background .2s, transform .2s; }
+.mission svg { width: 12px; height: 12px; opacity: 0; transition: opacity .2s; }
+.mission.lit { background: var(--mustard); transform: rotate(-6deg) scale(1.12); }
+.mission.lit svg { opacity: 1; }
+.mission.lit svg path { stroke: var(--ink); }
+
+/* ---------- 桌台 ---------- */
+.table-shell { margin-top: 16px; position: relative; border: 3px solid var(--ink); border-radius: 16px;
+  background: var(--cab-deep); box-shadow: var(--shadow); overflow: hidden; }
+canvas#table { display: block; width: 100%; height: auto; touch-action: none; }
+
+/* 覆盖层（开始/丢球/结束） */
+.overlay-msg { position: absolute; inset: 0; display: none; place-items: center; background: rgba(12, 16, 34, .72);
+  backdrop-filter: blur(3px); z-index: 5; }
+.overlay-msg.show { display: grid; }
+.msg-card { text-align: center; padding: 18px; }
+.msg-card .big { font-family: 'ZCOOL KuaiLe', 'Space Grotesk', sans-serif; font-size: clamp(30px, 8vw, 54px);
+  color: var(--mustard); letter-spacing: 4px; text-shadow: 3px 3px 0 var(--ink); }
+.msg-card .sub { color: var(--cream); font-size: 14px; letter-spacing: 2px; margin-top: 10px; }
+.btn-press { margin-top: 18px; display: inline-block; background: var(--red); color: var(--cream);
+  border: 3px solid var(--ink); border-radius: 12px; padding: 12px 26px; font-size: 17px; font-weight: 700;
+  letter-spacing: 3px; box-shadow: var(--shadow-sm); transition: transform .12s, box-shadow .12s; }
+.btn-press:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+
+/* ---------- 控制 ---------- */
+.controls { margin-top: 16px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; }
+.pbtn { border: 3px solid var(--ink); border-radius: 14px; background: var(--paper-deep); box-shadow: var(--shadow-sm);
+  padding: 16px 8px; font-size: 15px; font-weight: 700; letter-spacing: 2px; color: var(--ink);
+  transition: transform .1s, box-shadow .1s; user-select: none; -webkit-user-select: none; }
+.pbtn:active, .pbtn.held { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); background: var(--mustard); }
+.pbtn.launch { background: var(--red); color: var(--cream); padding: 16px 20px; }
+.pbtn.launch.held, .pbtn.launch:active { background: #b53a20; }
+.keys { margin-top: 14px; text-align: center; font-size: 12px; letter-spacing: 1px; color: var(--dim); }
+.keys kbd { font-family: 'IBM Plex Mono', monospace; border: 2px solid var(--dim); border-bottom-width: 3px;
+  border-radius: 5px; padding: 1px 6px; font-size: 11px; }
+footer { margin-top: 30px; text-align: center; font-size: 11px; letter-spacing: 2px; color: var(--dim); }
+footer a { color: var(--ink); text-decoration: none; border-bottom: 2px solid var(--dim); }
+footer a:hover { border-color: var(--red); color: var(--red); }
+
+.theme-btn { position: absolute; top: 14px; right: 14px; z-index: 8; border: 2.5px solid var(--ink); border-radius: 9px;
+  background: var(--paper); box-shadow: var(--shadow-sm); padding: 6px 10px; font-size: 11px; font-weight: 700;
+  letter-spacing: 2px; color: var(--ink); }
+.theme-btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
+
+@media (max-width: 560px) {
+  .wrap { padding: 12px 10px 30px; }
+  .backglass { padding: 14px 14px 12px; }
+  .scoreboard { grid-template-columns: 1fr auto auto; gap: 7px; }
+  .led { padding: 6px 10px 5px; }
+  .controls { gap: 8px; }
+  .pbtn { padding: 14px 6px; font-size: 13px; }
+  .theme-btn { position: static; margin-bottom: 10px; }
+  .wrap .theme-holder { text-align: right; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="text-align:right" class="theme-holder">
+    <button class="theme-btn" id="btnTheme"><span id="themeLabel">夜间模式</span></button>
+  </div>
+
+  <!-- 背板 -->
+  <div class="backglass">
+    <svg class="stars" viewBox="0 0 700 200" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="#e8b84b"><circle cx="60" cy="40" r="2"/><circle cx="180" cy="24" r="1.6"/><circle cx="330" cy="52" r="2.2"/><circle cx="470" cy="30" r="1.8"/><circle cx="620" cy="48" r="2"/><circle cx="520" cy="90" r="1.5"/><circle cx="90" cy="120" r="1.6"/></g>
+      <g fill="#7fd8d8"><circle cx="260" cy="90" r="1.5"/><circle cx="410" cy="110" r="1.8"/><circle cx="650" cy="130" r="1.5"/></g>
+      <path d="M380 150 q20 -26 44 -8 l-30 34 z" fill="#d94f30" opacity=".8"/>
+      <circle cx="640" cy="160" r="26" fill="none" stroke="#2e8b8b" stroke-width="3" opacity=".7"/>
+      <ellipse cx="640" cy="160" rx="42" ry="10" fill="none" stroke="#e8b84b" stroke-width="2.5" transform="rotate(-16 640 160)" opacity=".8"/>
+    </svg>
+    <div class="bg-row">
+      <div class="title-block">
+        <svg class="rocket" width="52" height="52" viewBox="0 0 52 52" fill="none" aria-hidden="true">
+          <g transform="rotate(-42 26 26)">
+            <path d="M26 4c8 7 10 17 10 26l-4 8H20l-4-8c0-9 2-19 10-26z" fill="#f2e9d5" stroke="#17141f" stroke-width="3"/>
+            <circle cx="26" cy="22" r="5.5" fill="#2e8b8b" stroke="#17141f" stroke-width="2.5"/>
+            <path d="M16 30l-7 8 9-1zM36 30l7 8-9-1z" fill="#d94f30" stroke="#17141f" stroke-width="2.5"/>
+            <path d="M23 40h6l-3 8z" fill="#e8b84b" stroke="#17141f" stroke-width="2"/>
+          </g>
+        </svg>
+        <h1>ASTRO<br>PINBALL<span class="zh">星际弹珠</span></h1>
+      </div>
+      <div class="badge-row">
+        <span class="chip">3-BALL</span>
+        <span class="chip teal">MISSION ×4</span>
+      </div>
+    </div>
+    <div class="scoreboard">
+      <div class="led"><span>SCORE 得分</span><b id="uiScore">0</b></div>
+      <div class="led mid"><span>BALL 球</span><b id="uiBall">3</b></div>
+      <div class="led right"><span>HIGH 最高</span><b id="uiHigh">0</b></div>
+    </div>
+    <div class="missions">
+      <span class="lab">MISSION 任务</span>
+      <span class="mission" data-m="0"><svg viewBox="0 0 12 12" fill="none" stroke="#17141f" stroke-width="2.4" stroke-linecap="round"><path d="M2 6l3 3 5-6"/></svg></span>
+      <span class="mission" data-m="1"><svg viewBox="0 0 12 12" fill="none" stroke="#17141f" stroke-width="2.4" stroke-linecap="round"><path d="M2 6l3 3 5-6"/></svg></span>
+      <span class="mission" data-m="2"><svg viewBox="0 0 12 12" fill="none" stroke="#17141f" stroke-width="2.4" stroke-linecap="round"><path d="M2 6l3 3 5-6"/></svg></span>
+      <span class="mission" data-m="3"><svg viewBox="0 0 12 12" fill="none" stroke="#17141f" stroke-width="2.4" stroke-linecap="round"><path d="M2 6l3 3 5-6"/></svg></span>
+      <span class="chip" id="bonusChip" style="visibility:hidden">BONUS +1000</span>
+    </div>
+  </div>
+
+  <!-- 桌台 -->
+  <div class="table-shell">
+    <canvas id="table" aria-label="弹珠台画面"></canvas>
+    <div class="overlay-msg show" id="overlayMsg">
+      <div class="msg-card">
+        <div class="big" id="msgBig">准备发射</div>
+        <div class="sub" id="msgSub">按住蓄力 · 松开发射 · 挡板救球</div>
+        <button class="btn-press" id="btnStart">开球</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 控制 -->
+  <div class="controls">
+    <button class="pbtn" id="btnL">◀ 左挡板</button>
+    <button class="pbtn launch" id="btnLaunch">蓄力发射</button>
+    <button class="pbtn" id="btnR">右挡板 ▶</button>
+  </div>
+  <div class="keys">
+    <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>A</kbd> <kbd>D</kbd> 挡板 · 按住 <kbd>SPACE</kbd> 蓄力松开发射 · <kbd>R</kbd> 重开
+  </div>
+
+  <footer>ASTRO PINBALL · 1962 海滨游戏厅的太空时代弹珠机 —— <a href="https://games.haoaiganfan.top" target="_blank" rel="noopener">游戏厅</a> 出品</footer>
+</div>
+
+<script>
+'use strict';
+/* ================================================================
+   ASTRO PINBALL · 自研 2D 弹珠物理
+   逻辑坐标系 540 × 860，固定步长 240Hz（每帧 4 substep）
+================================================================ */
+const W = 540, H = 860;
+const cv = document.getElementById('table');
+const ctx = cv.getContext('2d');
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+let SCALE = 1; // canvas 像素 / 逻辑坐标
+
+/* ---------- 布局几何 ---------- */
+// 墙：线段 {a, b, e:恢复系数, n:外法线(可选预定义), oneWay:仅挡从 n 负侧来的球}
+const WALLS = [
+  // 顶部弧（多段）：右段接导流帽（左低右高，法线朝左下→把上行球反弹向左）
+  seg(30, 132, 52, 66), seg(52, 66, 108, 32), seg(108, 32, 190, 16),
+  seg(190, 16, 320, 16), seg(320, 16, 412, 30), seg(412, 30, 452, 64),
+  seg(452, 64, 510, 110),
+  // 左外墙（下端折入导轨，钝角不楔球）
+  seg(30, 132, 30, 660),
+  // 右外墙（发射通道右壁）
+  seg(510, 110, 510, 830),
+  // 发射通道左壁（主区与通道隔板）
+  seg(452, 172, 452, 838),
+  // 通道口闸门：斜板从隔板顶到导流帽右端，密封通道口；发射开闸放行，球入主区即关闸
+  { a: { x: 452, y: 168 }, b: { x: 510, y: 110 }, e: .3, gate: true },
+  // 通道底部（plunger 座）
+  seg(452, 838, 510, 838),
+  // 左上引球板：接住弧顶左飞的球引向中部 bumper 区（起点悬空避开左墙袋）
+  seg(52, 150, 130, 270),
+  // 左底导轨 → 无缝衔接 flipper 枢轴（球沿导轨滚上挡板，静止会从 tip 漏下）
+  seg(30, 660, 168, 706),
+  // 右底导轨 → 无缝衔接右 flipper 枢轴
+  seg(452, 660, 332, 706),
+];
+function seg(x1, y1, x2, y2, e = .5) { return { a: { x: x1, y: y1 }, b: { x: x2, y: y2 }, e }; }
+
+const BUMPERS = [
+  { x: 150, y: 232, r: 27, c: '#d94f30', flash: 0 },
+  { x: 272, y: 176, r: 27, c: '#e8b84b', flash: 0 },
+  { x: 394, y: 232, r: 27, c: '#2e8b8b', flash: 0 },
+];
+const POSTS = [
+  { x: 272, y: 430, r: 15 },
+  { x: 96, y: 300, r: 12 },
+  { x: 408, y: 350, r: 12 },
+];
+// 靶标：贴墙的小段墙面，击中点亮
+const TARGETS = [
+  { x1: 30, y1: 320, x2: 30, y2: 368, lit: false },   // 左墙
+  { x1: 30, y1: 392, x2: 30, y2: 440, lit: false },   // 左墙
+  { x1: 452, y1: 320, x2: 452, y2: 368, lit: false }, // 通道隔板左面
+  { x1: 452, y1: 392, x2: 452, y2: 440, lit: false }, // 通道隔板左面
+];
+// 弹弓三角（斜面为活动面）
+const SLINGS = [
+  { ax: 78, ay: 552, bx: 78, by: 662, tipx: 146, tipy: 618, flash: 0 },
+  { ax: 404, ay: 552, bx: 404, by: 662, tipx: 336, tipy: 618, flash: 0 },
+];
+const FLIPPERS = [
+  { px: 168, py: 706, len: 64, rad: 10.5, dir: 1, restA: .48, actA: -.62, ang: .48, angV: 0, pressed: false },
+  { px: 332, py: 706, len: 64, rad: 10.5, dir: -1, restA: Math.PI - .48, actA: Math.PI + .62, ang: Math.PI - .48, angV: 0, pressed: false },
+];
+const PLUNGER = { x: 481, y: 838, power: 0, charging: false };
+const GATE = { open: false }; // 通道口闸门
+
+/* ---------- 状态 ---------- */
+const HIGH_KEY = 'astro.high';
+let ball = null, score = 0, ballsLeft = 3, high = +(localStorage.getItem(HIGH_KEY) || 0);
+let phase = 'idle'; // idle | ready | live | lost | between | over
+let particles = [];
+let shake = 0;
+const uiScore = document.getElementById('uiScore'), uiBall = document.getElementById('uiBall'), uiHigh = document.getElementById('uiHigh');
+const overlay = document.getElementById('overlayMsg'), msgBig = document.getElementById('msgBig'), msgSub = document.getElementById('msgSub');
+const bonusChip = document.getElementById('bonusChip');
+
+function newBall() {
+  ball = { x: 481, y: 790, vx: 0, vy: 0, r: 13, trail: [] };
+  PLUNGER.power = 0;
+  phase = 'ready';
+}
+function startGame() {
+  score = 0; ballsLeft = 3; resetMissions();
+  uiScore.textContent = '0'; uiBall.textContent = '3';
+  overlay.classList.remove('show');
+  newBall();
+}
+function resetMissions() { TARGETS.forEach(t => t.lit = false); syncMissions(); }
+function syncMissions() {
+  document.querySelectorAll('.mission').forEach((el, i) => el.classList.toggle('lit', TARGETS[i] && TARGETS[i].lit));
+}
+function loseBall() {
+  ballsLeft--;
+  uiBall.textContent = Math.max(ballsLeft, 0);
+  phase = 'lost';
+  if (score > high) { high = score; localStorage.setItem(HIGH_KEY, high); uiHigh.textContent = high; }
+  setTimeout(() => {
+    if (ballsLeft <= 0) {
+      phase = 'over';
+      msgBig.textContent = '任务结束';
+      msgSub.textContent = `最终得分 ${score} · 最高 ${high}`;
+      document.getElementById('btnStart').textContent = '再来一局';
+      overlay.classList.add('show');
+    } else {
+      msgBig.textContent = '球丢了！';
+      msgSub.textContent = `还剩 ${ballsLeft} 球`;
+      document.getElementById('btnStart').textContent = '继续';
+      overlay.classList.add('show');
+      phase = 'between';
+    }
+  }, 500);
+}
+document.getElementById('btnStart').addEventListener('click', () => {
+  if (phase === 'over') startGame();
+  else { overlay.classList.remove('show'); newBall(); }
+});
+
+/* ---------- 物理 ---------- */
+const GRAV = 1750, AIR = .16, REST_WALL = .45, MAXV = 2300;
+
+function closestOnSeg(px, py, a, b) {
+  const abx = b.x - a.x, aby = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((px - a.x) * abx + (py - a.y) * aby) / (abx * abx + aby * aby || 1)));
+  return { x: a.x + abx * t, y: a.y + aby * t };
+}
+function collideSeg(w, dt) {
+  const q = closestOnSeg(ball.x, ball.y, w.a, w.b);
+  const dx = ball.x - q.x, dy = ball.y - q.y;
+  const d = Math.hypot(dx, dy);
+  if (d >= ball.r || d === 0) return false;
+  if (w.gate) {
+    if (GATE.open) return false; // 开闸：穿透放行
+    // 关闸：普通实墙，面法线双向正确（斜面低端在隔板顶，球自然滚回主区）
+  }
+  // 面法线（线段法线中朝球侧的一支）：贴面滑行时切向重力分量正确驱动滚动
+  const tx = w.b.x - w.a.x, ty = w.b.y - w.a.y, L = Math.hypot(tx, ty) || 1;
+  let nx = ty / L, ny = -tx / L;
+  if (nx * dx + ny * dy < 0) { nx = -nx; ny = -ny; }
+  ball.x = q.x + nx * (ball.r + .3); ball.y = q.y + ny * (ball.r + .3);
+  const vn = ball.vx * nx + ball.vy * ny;
+  if (vn < 0) {
+    ball.vx -= (1 + w.e) * vn * nx;
+    ball.vy -= (1 + w.e) * vn * ny;
+  }
+  return true;
+}
+function hitTarget(t) {
+  if (!t.lit) {
+    t.lit = true; score += 200; syncMissions();
+    if (TARGETS.every(x => x.lit)) {
+      score += 1000;
+      bonusChip.style.visibility = 'visible';
+      setTimeout(() => bonusChip.style.visibility = 'hidden', 2600);
+      setTimeout(resetMissions, 1400);
+    }
+  } else score += 50;
+  uiScore.textContent = score;
+}
+function physics(dt) {
+  if (!ball || phase !== 'live' && phase !== 'ready') return;
+  // 挡板在任意阶段都响应按键（预热手感）
+  for (const f of FLIPPERS) {
+    const target = f.pressed ? f.actA : f.restA;
+    const spd = f.pressed ? 26 : 15;
+    const prev = f.ang;
+    const d = target - f.ang;
+    const step = Math.sign(d) * Math.min(Math.abs(d), spd * dt);
+    f.ang += step;
+    f.angV = (f.ang - prev) / dt;
+  }
+  if (phase === 'ready') {
+    // 球停在 plunger 上
+    ball.x = 481; ball.y = 838 - 13 - PLUNGER.power * 26;
+    ball.vx = 0; ball.vy = 0;
+    if (!PLUNGER.charging && PLUNGER.power > 0.02) {
+      // 松开发射
+      const p = .35 + PLUNGER.power * .65;
+      ball.vy = -(1150 + 1350 * p);
+      ball.vx = -320; // 斜向分量：球斜穿通道口直入弧区左部（垂直上行必被帽垂直弹回）
+      phase = 'live';
+      GATE.open = true;
+      PLUNGER.power = 0;
+    } else if (!PLUNGER.charging) {
+      PLUNGER.power = 0;
+    }
+    return;
+  }
+  // live
+  const inLane = ball.x > 452;
+  ball.vy += GRAV * dt;
+  ball.vx -= ball.vx * AIR * dt;
+  ball.vy -= ball.vy * AIR * dt * .4;
+  const sp = Math.hypot(ball.vx, ball.vy);
+  if (sp > MAXV) { ball.vx *= MAXV / sp; ball.vy *= MAXV / sp; }
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+
+  // 墙
+  for (const w of WALLS) collideSeg(w, dt);
+  // 靶标（作为墙面 + 计分）
+  for (const t of TARGETS) {
+    const q = closestOnSeg(ball.x, ball.y, { x: t.x1, y: t.y1 }, { x: t.x2, y: t.y2 });
+    const dx = ball.x - q.x, dy = ball.y - q.y, d = Math.hypot(dx, dy);
+    if (d < ball.r && d > 0) {
+      const tx = t.x2 - t.x1, ty = t.y2 - t.y1, TL = Math.hypot(tx, ty) || 1;
+      let nx = ty / TL, ny = -tx / TL;
+      if (nx * dx + ny * dy < 0) { nx = -nx; ny = -ny; }
+      ball.x = q.x + nx * (ball.r + .3); ball.y = q.y + ny * (ball.r + .3);
+      const vn = ball.vx * nx + ball.vy * ny;
+      if (vn < 0) { ball.vx -= (1 + .4) * vn * nx; ball.vy -= (1 + .4) * vn * ny; if (Math.abs(vn) > 60) hitTarget(t); }
+    }
+  }
+  // 弹弓
+  for (const s of SLINGS) {
+    const q = closestOnSeg(ball.x, ball.y, { x: s.ax, y: s.ay }, { x: s.tipx, y: s.tipy });
+    const dx = ball.x - q.x, dy = ball.y - q.y, d = Math.hypot(dx, dy);
+    if (d < ball.r && d > 0) {
+      // 面法线归一到朝桌内一侧（左弹弓朝右，右弹弓朝左）
+      let nX = dx / d, nY = dy / d;
+      const face = s.ax < 270 ? 1 : -1;
+      if (nX * face < 0) { nX = -nX; nY = -nY; }
+      ball.x = q.x + nX * (ball.r + .3); ball.y = q.y + nY * (ball.r + .3);
+      const vn = ball.vx * nX + ball.vy * nY;
+      if (vn < 0) {
+        ball.vx -= (1 + .8) * vn * nX; ball.vy -= (1 + .8) * vn * nY;
+        ball.vx += nX * 320; ball.vy += nY * 320 - 60;
+        score += 50; uiScore.textContent = score;
+        s.flash = 1; shake = Math.max(shake, 5);
+      }
+    }
+  }
+  // posts
+  for (const p of POSTS) {
+    const dx = ball.x - p.x, dy = ball.y - p.y, d = Math.hypot(dx, dy);
+    if (d < ball.r + p.r && d > 0) {
+      const nx = dx / d, ny = dy / d;
+      ball.x = p.x + nx * (ball.r + p.r + .3); ball.y = p.y + ny * (ball.r + p.r + .3);
+      const vn = ball.vx * nx + ball.vy * ny;
+      if (vn < 0) { ball.vx -= (1 + .7) * vn * nx; ball.vy -= (1 + .7) * vn * ny; }
+    }
+  }
+  // bumpers
+  for (const b of BUMPERS) {
+    const dx = ball.x - b.x, dy = ball.y - b.y, d = Math.hypot(dx, dy);
+    if (d < ball.r + b.r && d > 0) {
+      let nx = dx / d, ny = dy / d;
+      // 随机扰动 ±8° 打破对称，防永动循环
+      const jitter = (Math.random() - .5) * .28;
+      const cn = Math.cos(jitter), sn = Math.sin(jitter);
+      const rnx = nx * cn - ny * sn, rny = nx * sn + ny * cn;
+      ball.x = b.x + rnx * (ball.r + b.r + .5); ball.y = b.y + rny * (ball.r + b.r + .5);
+      const kick = 700 + Math.random() * 90;
+      ball.vx = rnx * kick - rny * ball.vx * .18;
+      ball.vy = rny * kick + rnx * ball.vx * .18 - 90;
+      b.flash = 1; shake = Math.max(shake, 7);
+      score += 150; uiScore.textContent = score;
+      spawnSparks(b.x, b.y, b.c);
+    }
+  }
+  // flipper（胶囊）
+  for (const f of FLIPPERS) {
+    const tipx = f.px + Math.cos(f.ang) * f.len, tipy = f.py + Math.sin(f.ang) * f.len;
+    const q = closestOnSeg(ball.x, ball.y, { x: f.px, y: f.py }, { x: tipx, y: tipy });
+    const dx = ball.x - q.x, dy = ball.y - q.y, d = Math.hypot(dx, dy);
+    if (d < ball.r + f.rad && d > 0) {
+      // 面法线：flipper 轴向法线中朝球侧的一支（切向重力分量驱动球在面上滚动）
+      const fx = tipx - f.px, fy = tipy - f.py, FL = Math.hypot(fx, fy) || 1;
+      let nx = fy / FL, ny = -fx / FL;
+      if (nx * dx + ny * dy < 0) { nx = -nx; ny = -ny; }
+      ball.x = q.x + nx * (ball.r + f.rad + .3); ball.y = q.y + ny * (ball.r + f.rad + .3);
+      // 接触点线速度 = ω × rvec
+      const rx = q.x - f.px, ry = q.y - f.py;
+      const vqx = -f.angV * ry, vqy = f.angV * rx;
+      const rvx = ball.vx - vqx, rvy = ball.vy - vqy;
+      const vn = rvx * nx + rvy * ny;
+      if (vn < 0) {
+        const j = -(1 + .32) * vn;
+        ball.vx += j * nx + vqx * .85;
+        ball.vy += j * ny + vqy * .85;
+        // 微扰打破圆顶不稳定平衡（静止球会因微振滑落，真实台机同理）
+        if (Math.abs(vn) < 120) ball.vx += (Math.random() - .5) * 30;
+        shake = Math.max(shake, 3);
+      }
+    }
+  }
+  // plunger 通道内兜底导轨
+  if (inLane && ball.y > 820 && ball.vy > 0) { ball.y = 820; ball.vy = -Math.abs(ball.vy) * .3; }
+
+  // 球进入主区后关闸
+  if (GATE.open && ball.x < 448) GATE.open = false;
+
+  // 弱发射回炉：球没冲出去落回通道底 → 回位重新蓄力
+  if (phase === 'live' && ball.x > 458 && ball.y > 795 && Math.abs(ball.vy) < 70 && Math.abs(ball.vx) < 70) {
+    phase = 'ready'; GATE.open = false;
+    ball.vx = 0; ball.vy = 0; PLUNGER.power = 0;
+  }
+
+  // 丢球判定：从两挡板间漏出（tip 圆以下即视为进洞）
+  if (ball.y > H + 30 || (ball.y > 742 && ball.x > 185 && ball.x < 290)) loseBall();
+
+  // 拖尾
+  ball.trail.push({ x: ball.x, y: ball.y });
+  if (ball.trail.length > 5) ball.trail.shift();
+}
+function spawnSparks(x, y, c) {
+  for (let i = 0; i < 7; i++) {
+    const a = Math.random() * 6.28, s = 120 + Math.random() * 220;
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: .5, c });
+  }
+  if (particles.length > 120) particles.splice(0, particles.length - 120);
+}
+
+/* ---------- 渲染 ---------- */
+function draw() {
+  // 相机抖动
+  const sx = shake > .3 ? (Math.random() - .5) * shake : 0;
+  const sy = shake > .3 ? (Math.random() - .5) * shake : 0;
+  ctx.setTransform(SCALE, 0, 0, SCALE, sx * SCALE, sy * SCALE);
+  ctx.clearRect(-20, -20, W + 40, H + 40);
+
+  // 桌面底
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#1e2a4a'); g.addColorStop(1, '#141d36');
+  roundRect(ctx, 0, 0, W, H, 0); ctx.fillStyle = g; ctx.fill();
+  // 星空点
+  ctx.fillStyle = 'rgba(242,233,213,.16)';
+  const starPts = [[70,120],[130,90],[210,60],[300,110],[380,70],[450,120],[240,300],[360,330],[120,480],[390,500],[70,600],[420,620],[240,560]];
+  for (const [x, y] of starPts) { ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 7); ctx.fill(); }
+  // 大行星装饰
+  ctx.save();
+  ctx.globalAlpha = .5;
+  ctx.strokeStyle = '#2e8b8b'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(452, 92, 40, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#e8b84b'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(452, 92, 62, 15, -.3, 0, 7); ctx.stroke();
+  ctx.restore();
+
+  // 发射通道底色
+  ctx.fillStyle = 'rgba(0,0,0,.28)';
+  ctx.fillRect(452, 44, 58, H - 44);
+
+  // 墙
+  ctx.lineCap = 'round';
+  for (const w of WALLS) {
+    ctx.strokeStyle = '#f2e9d5'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(w.a.x, w.a.y); ctx.lineTo(w.b.x, w.b.y); ctx.stroke();
+    ctx.strokeStyle = 'rgba(23,20,31,.9)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(w.a.x, w.a.y); ctx.lineTo(w.b.x, w.b.y); ctx.stroke();
+  }
+  // 靶标
+  for (let i = 0; i < TARGETS.length; i++) {
+    const t = TARGETS[i];
+    ctx.strokeStyle = t.lit ? '#e8b84b' : '#7a8ac0';
+    ctx.lineWidth = t.lit ? 12 : 8;
+    if (t.lit) { ctx.shadowColor = '#e8b84b'; ctx.shadowBlur = 14; }
+    ctx.beginPath(); ctx.moveTo(t.x1 + (i < 2 ? 4 : -4), t.y1); ctx.lineTo(t.x2 + (i < 2 ? 4 : -4), t.y2); ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+  // 弹弓三角
+  for (const s of SLINGS) {
+    ctx.beginPath();
+    ctx.moveTo(s.ax, s.ay); ctx.lineTo(s.tipx, s.tipy); ctx.lineTo(s.bx, s.by); ctx.closePath();
+    ctx.fillStyle = s.flash > 0 ? '#ff9a7a' : '#d94f30';
+    ctx.fill();
+    ctx.strokeStyle = '#f2e9d5'; ctx.lineWidth = 4; ctx.stroke();
+    if (s.flash > 0) s.flash = Math.max(0, s.flash - .06);
+  }
+  // bumpers
+  for (const b of BUMPERS) {
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r + (b.flash > 0 ? 6 * b.flash : 0), 0, 7);
+    ctx.fillStyle = b.flash > .3 ? '#f2e9d5' : b.c;
+    ctx.fill();
+    ctx.lineWidth = 4.5; ctx.strokeStyle = '#f2e9d5'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * .45, 0, 7);
+    ctx.fillStyle = 'rgba(23,20,31,.85)'; ctx.fill();
+    if (b.flash > 0) b.flash = Math.max(0, b.flash - .055);
+  }
+  // posts
+  for (const p of POSTS) {
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7);
+    ctx.fillStyle = '#e8b84b'; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = '#f2e9d5'; ctx.stroke();
+  }
+  // flippers
+  for (const f of FLIPPERS) {
+    const tipx = f.px + Math.cos(f.ang) * f.len, tipy = f.py + Math.sin(f.ang) * f.len;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#f2e9d5'; ctx.lineWidth = f.rad * 2 + 9;
+    ctx.beginPath(); ctx.moveTo(f.px, f.py); ctx.lineTo(tipx, tipy); ctx.stroke();
+    ctx.strokeStyle = '#d94f30'; ctx.lineWidth = f.rad * 2;
+    ctx.beginPath(); ctx.moveTo(f.px, f.py); ctx.lineTo(tipx, tipy); ctx.stroke();
+    ctx.fillStyle = '#f2e9d5';
+    ctx.beginPath(); ctx.arc(f.px, f.py, 6, 0, 7); ctx.fill();
+  }
+  // plunger
+  ctx.fillStyle = '#e8b84b';
+  ctx.fillRect(PLUNGER.x - 11, PLUNGER.y - 12 + PLUNGER.power * 26, 22, 12);
+  ctx.strokeStyle = '#f2e9d5'; ctx.lineWidth = 3;
+  ctx.strokeRect(PLUNGER.x - 11, PLUNGER.y - 12 + PLUNGER.power * 26, 22, 12);
+
+  // 粒子
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * (1 / 60); p.y += p.vy * (1 / 60); p.vy += 600 * (1 / 60); p.life -= .03;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.max(p.life, 0);
+    ctx.fillStyle = p.c;
+    ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5);
+  }
+  ctx.globalAlpha = 1;
+
+  // 球
+  if (ball && (phase === 'live' || phase === 'ready')) {
+    for (let i = 0; i < ball.trail.length; i++) {
+      const t = ball.trail[i];
+      ctx.globalAlpha = i / ball.trail.length * .3;
+      ctx.beginPath(); ctx.arc(t.x, t.y, ball.r * (.4 + .5 * i / ball.trail.length), 0, 7);
+      ctx.fillStyle = '#e8b84b'; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, 7);
+    ctx.fillStyle = '#f2e9d5'; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = '#17141f'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(ball.x - ball.r * .32, ball.y - ball.r * .32, ball.r * .26, 0, 7);
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fill();
+  }
+
+  shake *= .86;
+}
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+
+/* ---------- 主循环：固定步长 accumulator（确定性物理） ----------
+   rAF 驱动渲染与物理；rAF 停摆（后台标签 / 无头环境）时由定时器接管，物理不冻结 */
+const FIXED = 1 / 240;
+let lastT = 0, acc = 0, rafLast = 0;
+function stepFrame(dt) {
+  acc += dt;
+  let n = 0;
+  while (acc >= FIXED && n < 60) { physics(FIXED); acc -= FIXED; n++; }
+  if (acc > FIXED) acc = 0; // 卡帧丢弃积压，防螺旋
+  if (PLUNGER.charging) PLUNGER.power = Math.min(1, PLUNGER.power + dt * 1.6);
+  draw();
+}
+function frame(t) {
+  const dt = Math.min((t - lastT) / 1000, .1) || 0;
+  lastT = t;
+  rafLast = performance.now();
+  stepFrame(dt);
+  requestAnimationFrame(frame);
+}
+// 物理时钟用 Web Worker 定时器驱动（不受页面可见性节流；rAF 活跃时自动让位）
+try {
+  const clockURL = URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0), ${Math.round(1000 / 60)});`], { type: 'text/javascript' }));
+  const clock = new Worker(clockURL);
+  clock.onmessage = () => {
+    // rAF 心跳停止（后台标签/无头环境）时由 worker 接管物理帧
+    if (performance.now() - rafLast > 200) stepFrame(1 / 60);
+  };
+} catch {}
+
+/* ---------- 输入 ---------- */
+function flip(side, down) {
+  const f = FLIPPERS[side];
+  f.pressed = down;
+}
+function launch(down) {
+  if (phase === 'ready') PLUNGER.charging = down;
+}
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  switch (e.code) {
+    case 'ArrowLeft': case 'KeyA': flip(0, true); e.preventDefault(); break;
+    case 'ArrowRight': case 'KeyD': flip(1, true); e.preventDefault(); break;
+    case 'Space': case 'ArrowDown': launch(true); e.preventDefault(); break;
+    case 'KeyR': startGame(); break;
+  }
+});
+window.addEventListener('keyup', e => {
+  switch (e.code) {
+    case 'ArrowLeft': case 'KeyA': flip(0, false); break;
+    case 'ArrowRight': case 'KeyD': flip(1, false); break;
+    case 'Space': case 'ArrowDown': launch(false); break;
+  }
+});
+function bindHold(el, fn) {
+  const on = e => { e.preventDefault(); el.classList.add('held'); fn(true); };
+  const off = e => { el.classList.remove('held'); fn(false); };
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointerleave', off);
+  el.addEventListener('pointercancel', off);
+}
+bindHold(document.getElementById('btnL'), d => flip(0, d));
+bindHold(document.getElementById('btnR'), d => flip(1, d));
+bindHold(document.getElementById('btnLaunch'), d => launch(d));
+
+/* ---------- 主题 ---------- */
+const btnTheme = document.getElementById('btnTheme');
+const THEME_KEY = 'astro.theme';
+function syncTheme() {
+  const t = localStorage.getItem(THEME_KEY) || 'light';
+  document.documentElement.dataset.theme = t;
+  document.getElementById('themeLabel').textContent = t === 'light' ? '夜间模式' : '日间模式';
+}
+btnTheme.addEventListener('click', () => {
+  const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  localStorage.setItem(THEME_KEY, t);
+  syncTheme();
+});
+
+/* ---------- 尺寸 ---------- */
+function resize() {
+  const rect = cv.getBoundingClientRect();
+  cv.width = Math.round(rect.width * DPR);
+  cv.height = Math.round(rect.width * (H / W) * DPR);
+  SCALE = cv.width / W;
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  cv.style.height = (rect.width * H / W) + 'px';
+}
+window.addEventListener('resize', resize);
+
+/* ---------- 启动 ---------- */
+uiHigh.textContent = high;
+syncTheme();
+resize();
+newBall();
+overlay.classList.add('show');
+requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); });
+</script>
+</body>
+</html>
