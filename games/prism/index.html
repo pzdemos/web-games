@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>棱镜 PRISM · 光谱三连校准</title>
+<meta name="description" content="1970s 光学实验室的分光校准台：交换六色滤光片，对齐三连光谱，连锁倍率与条纹、棱镜特殊件。经典三消的仪器版。">
+<link rel="stylesheet" href="https://libs.haoaiganfan.top/fonts/fonts.css">
+<style>
+:root {
+  --mono: 'IBM Plex Mono', 'SF Mono', 'Menlo', monospace;
+  --ui: -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei', sans-serif;
+  --fs-mega: clamp(40px, 6vw, 56px);
+}
+[data-theme="dark"] {
+  --bg: #17181c;
+  --panel: #1f2127;
+  --panel-deep: #191b20;
+  --line: #2e3138;
+  --line-strong: #454a54;
+  --ink: #e3e5e9;
+  --ink-dim: #8d93a0;
+  --ink-faint: #565b66;
+  --accent: #ffb454;
+  --accent-soft: rgba(255, 180, 84, .1);
+  --led: #ffb454;
+}
+[data-theme="light"] {
+  --bg: #e9e7e1;
+  --panel: #f4f2ec;
+  --panel-deep: #e3e0d8;
+  --line: #cfcbbf;
+  --line-strong: #a5a093;
+  --ink: #23252a;
+  --ink-dim: #6f747e;
+  --ink-faint: #9b9fa8;
+  --accent: #b06a10;
+  --accent-soft: rgba(176, 106, 16, .1);
+  --led: #a86a10;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--ui);
+  -webkit-font-smoothing: antialiased; overflow-x: hidden; transition: background .35s, color .35s;
+  touch-action: manipulation; }
+::selection { background: var(--accent-soft); }
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.wrap { max-width: 660px; margin: 0 auto; padding: 18px 16px 50px; }
+
+/* ---------- 仪器面板头 ---------- */
+.instrument { background: var(--panel); border: 1.5px solid var(--line-strong); border-radius: 14px;
+  padding: 16px 20px 14px; box-shadow: 0 14px 40px -18px rgba(0,0,0,.5); position: relative; }
+.brand-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.prism-ico { width: 38px; height: 38px; flex: 0 0 auto; }
+.brand h1 { font-family: var(--mono); font-size: 17px; font-weight: 700; letter-spacing: 3px; line-height: 1.2; }
+.brand h1 small { display: block; font-size: 10px; letter-spacing: 4px; color: var(--ink-dim); margin-top: 3px; font-weight: 500; }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.tool-btn { border: 1.5px solid var(--line-strong); border-radius: 8px; padding: 7px 13px; font-size: 12px;
+  letter-spacing: 1px; color: var(--ink-dim); font-family: var(--mono); transition: color .18s, border-color .18s, background .18s; }
+.tool-btn:hover { color: var(--ink); border-color: var(--ink-faint); }
+.tool-btn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- LED 读数排 ---------- */
+.readouts { margin-top: 14px; display: grid; grid-template-columns: 1fr auto auto; gap: 9px; }
+.led { background: var(--panel-deep); border: 1px solid var(--line); border-radius: 9px; padding: 7px 14px 6px;
+  min-width: 0; box-shadow: inset 0 2px 8px rgba(0,0,0,.22); }
+.led span { display: block; font-size: 9.5px; letter-spacing: 3px; color: var(--ink-faint); margin-bottom: 1px; }
+.led b { display: block; font-family: var(--mono); font-size: clamp(19px, 4vw, 26px); font-weight: 700;
+  color: var(--led); font-variant-numeric: tabular-nums; line-height: 1.15; }
+.led.mid { text-align: center; }
+.led.right { text-align: right; }
+.led.right b { color: var(--ink); }
+
+/* 目标进度 */
+.goal-row { margin-top: 10px; display: flex; align-items: center; gap: 10px; }
+.goal-bar { flex: 1; height: 8px; border-radius: 99px; background: var(--panel-deep); border: 1px solid var(--line);
+  position: relative; overflow: hidden; }
+.goal-fill { position: absolute; inset: 0; width: 0%; background: linear-gradient(90deg, var(--accent), #ff7846);
+  border-radius: 99px; transition: width .4s cubic-bezier(.2,.9,.3,1); }
+.goal-stars { display: flex; gap: 5px; }
+.star { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--line-strong); display: grid; place-items: center;
+  font-size: 10px; color: var(--ink-faint); transition: all .3s; font-family: var(--mono); }
+.star.lit { background: var(--accent); border-color: var(--accent); color: #17181c; transform: rotate(-8deg) scale(1.1); }
+.chain-tag { position: fixed; left: 50%; top: 38%; transform: translate(-50%, 0) scale(.8); z-index: 20;
+  font-family: var(--mono); font-size: clamp(30px, 7vw, 46px); font-weight: 700; color: var(--accent);
+  text-shadow: 0 0 24px rgba(255,180,84,.4); opacity: 0; pointer-events: none; letter-spacing: 2px; }
+.chain-tag.show { animation: chainpop .8s cubic-bezier(.2,.9,.3,1); }
+@keyframes chainpop { 0% { opacity: 0; transform: translate(-50%,0) scale(.6); } 25% { opacity: 1; transform: translate(-50%,-6px) scale(1.08); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%,-16px) scale(1); } }
+
+/* ---------- 棋盘 ---------- */
+.board-shell { margin-top: 14px; background: var(--panel-deep); border: 1.5px solid var(--line-strong);
+  border-radius: 14px; padding: 10px; position: relative; box-shadow: 0 14px 40px -18px rgba(0,0,0,.5); }
+canvas#board { display: block; width: 100%; height: auto; touch-action: none; cursor: pointer; }
+
+/* 遮罩 */
+.overlay-msg { position: absolute; inset: 0; display: none; place-items: center;
+  background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(4px); z-index: 10; border-radius: 14px; }
+.overlay-msg.show { display: grid; }
+.msg-card { text-align: center; padding: 16px; }
+.msg-card .big { font-family: var(--mono); font-size: clamp(26px, 6vw, 40px); font-weight: 700;
+  letter-spacing: 4px; color: var(--accent); }
+.msg-card .sub { margin-top: 10px; font-size: 14px; color: var(--ink-dim); letter-spacing: 1px; line-height: 1.9; }
+.msg-card .stars-row { margin-top: 12px; display: flex; justify-content: center; gap: 10px; }
+.msg-card .stars-row .star { width: 30px; height: 30px; font-size: 15px; border-radius: 8px; }
+.msg-card .stars-row .star.lit { transform: rotate(-8deg) scale(1.06); }
+.btn-main { margin-top: 16px; border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent);
+  border-radius: 10px; padding: 11px 30px; font-size: 15px; font-weight: 700; letter-spacing: 3px;
+  font-family: var(--mono); transition: transform .12s, filter .2s; }
+.btn-main:active { transform: translateY(2px); }
+.btn-main:hover { filter: brightness(1.1); }
+
+/* ---------- 键位说明 ---------- */
+.keys { margin-top: 13px; text-align: center; font-size: 11.5px; color: var(--ink-faint); letter-spacing: .5px; line-height: 2; }
+.keys kbd { font-family: var(--mono); border: 1px solid var(--line-strong); border-bottom-width: 2px;
+  border-radius: 4px; padding: 0 5px; font-size: 10.5px; color: var(--ink-dim); }
+footer { margin-top: 26px; text-align: center; font-size: 11px; letter-spacing: 2px; color: var(--ink-faint); }
+footer a { color: var(--ink-dim); text-decoration: none; border-bottom: 1px solid var(--line-strong); }
+footer a:hover { color: var(--accent); border-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="instrument">
+    <div class="brand-row">
+      <div class="brand">
+        <svg class="prism-ico" viewBox="0 0 38 38" fill="none" aria-hidden="true">
+          <path d="M19 5 34 30H4z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" style="color:var(--accent)"/>
+          <path d="M2 20h10l3 6" stroke="#e05252" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M36 20h-8l-2 5" stroke="#4f8fd0" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="19" cy="17" r="2.2" fill="currentColor" style="color:var(--ink)"/>
+        </svg>
+        <h1>PRISM<small>棱镜 · 光谱三连校准</small></h1>
+      </div>
+      <div class="tools">
+        <button class="tool-btn" id="btnHint" title="提示一组可行交换">提示</button>
+        <button class="tool-btn" id="btnNew" title="重新开始">新局</button>
+        <button class="tool-btn" id="btnSound" title="音效开关">音效</button>
+        <button class="tool-btn" id="btnTheme" title="亮暗切换">暗房</button>
+      </div>
+    </div>
+    <div class="readouts">
+      <div class="led"><span>SCORE 光谱读数</span><b id="uiScore">0</b></div>
+      <div class="led mid"><span>MOVES 步数</span><b id="uiMoves">25</b></div>
+      <div class="led right"><span>BEST 本机最高</span><b id="uiBest">0</b></div>
+    </div>
+    <div class="goal-row">
+      <div class="goal-bar"><div class="goal-fill" id="goalFill"></div></div>
+      <div class="goal-stars">
+        <span class="star" data-t="6000">◆</span><span class="star" data-t="12000">◆</span><span class="star" data-t="20000">◆</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="board-shell">
+    <canvas id="board" aria-label="棱镜棋盘"></canvas>
+    <div class="chain-tag" id="chainTag"></div>
+    <div class="overlay-msg show" id="overlayMsg">
+      <div class="msg-card">
+        <div class="big" id="msgBig">开始校准</div>
+        <div class="sub" id="msgSub">交换相邻滤光片，对齐三连光谱<br>四连成条纹 · 五连成棱镜</div>
+        <button class="btn-main" id="btnStart">开 机</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="keys">
+    鼠标 / 触屏：点选两枚相邻滤光片交换，或按住一枚向相邻方向拖动<br>
+    键盘：<kbd>←→↑↓</kbd> 移动光标 · <kbd>空格</kbd> 选中后再按方向交换 · <kbd>H</kbd> 提示
+  </div>
+
+  <footer>PRISM · 光谱三连校准 —— <a href="https://games.haoaiganfan.top" target="_blank" rel="noopener">游戏厅</a> 出品</footer>
+</div>
+<div class="chain-tag" id="chainTag2" hidden></div>
+
+<script>
+'use strict';
+/* ================================================================
+   PRISM · 光谱三连校准 —— 经典 match-3
+   逻辑即结结算 + 渲染缓动分层；特殊件：条纹（四连）· 棱镜（五连）
+================================================================ */
+const $ = id => document.getElementById(id);
+const COLS = 8, ROWS = 8, NCOLOR = 6;
+const GOALS = [6000, 12000, 20000];
+const TOTAL_MOVES = 25;
+
+const COLORS = [
+  { main: '#e05252', hi: '#ff8a8a' },  // 红
+  { main: '#f09030', hi: '#ffc26e' },  // 橙
+  { main: '#e8c030', hi: '#ffe58a' },  // 黄
+  { main: '#4aa858', hi: '#8ce096' },  // 绿
+  { main: '#3f7fd0', hi: '#8abaff' },  // 蓝
+  { main: '#9a5fd0', hi: '#cba8f0' },  // 紫
+];
+
+const cv = $('board'), ctx = cv.getContext('2d');
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+const CELL = 56;                 // 逻辑像素/格
+const BW = COLS * CELL;          // 逻辑画布宽
+let SCALE = 1;                   // canvas 物理像素 / 逻辑像素
+
+/* ---------- 状态 ---------- */
+let grid = [];              // grid[r][c] = {color, special: null|'h'|'v'|'prism'} 或 null
+let disp = [];              // 渲染位置 disp[r][c] = {x, y, vy, scale, alpha, dying}
+let score = 0, moves = TOTAL_MOVES, best = +(localStorage.getItem('prism.best') || 0);
+let busy = false, started = false;
+let sel = null;             // {r,c} 选中
+let cursor = { r: 0, c: 0, show: false };
+let particles = [], flashes = [];
+let hintPair = null, hintT = 0;
+let soundOn = false;
+
+const uiScore = $('uiScore'), uiMoves = $('uiMoves'), uiBest = $('uiBest');
+const goalFill = $('goalFill'), chainTag = $('chainTag');
+const overlay = $('overlayMsg'), msgBig = $('msgBig'), msgSub = $('msgSub');
+
+/* ---------- 棋盘逻辑 ---------- */
+function makeCell(color, special = null) { return { color, special }; }
+function inB(r, c) { return r >= 0 && r < ROWS && c >= 0 && c < COLS; }
+
+function buildGrid() {
+  grid = [];
+  for (let r = 0; r < ROWS; r++) {
+    grid.push([]);
+    for (let c = 0; c < COLS; c++) {
+      let color;
+      do { color = Math.floor(Math.random() * NCOLOR); }
+      while ((c >= 2 && grid[r][c-1].color === color && grid[r][c-2].color === color) ||
+             (r >= 2 && grid[r-1][c].color === color && grid[r-2][c].color === color));
+      grid[r].push(makeCell(color));
+    }
+  }
+  if (!findHint()) return buildGrid();
+  syncDisp();
+}
+function syncDisp() {
+  disp = grid.map((row, r) => row.map((cell, c) => cell ? { x: c, y: r, vy: 0, scale: 1, alpha: 1, dying: 0 } : null));
+}
+
+function cloneGrid() { return grid.map(row => row.map(c => c ? { ...c } : null)); }
+function doSwap(g, a, b) { const t = g[a.r][a.c]; g[a.r][a.c] = g[b.r][b.c]; g[b.r][b.c] = t; }
+function doSwapBoth(a, b) {
+  doSwap(grid, a, b);
+  const t = disp[a.r][a.c]; disp[a.r][a.c] = disp[b.r][b.c]; disp[b.r][b.c] = t;
+}
+
+function matchAt(g, r, c) {
+  const color = g[r][c].color;
+  let h = 1, v = 1;
+  for (let i = c - 1; i >= 0 && g[r][i] && g[r][i].color === color; i--) h++;
+  for (let i = c + 1; i < COLS && g[r][i] && g[r][i].color === color; i++) h++;
+  for (let i = r - 1; i >= 0 && g[i][c] && g[i][c].color === color; i--) v++;
+  for (let i = r + 1; i < ROWS && g[i][c] && g[i][c].color === color; i++) v++;
+  return { h, v };
+}
+function findMatches(g) {
+  const set = new Set();
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS - 2; c++) {
+    const col = g[r][c].color;
+    if (g[r][c+1] && g[r][c+2] && g[r][c+1].color === col && g[r][c+2].color === col) {
+      set.add(r + ',' + c); set.add(r + ',' + (c+1)); set.add(r + ',' + (c+2));
+    }
+  }
+  for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS - 2; r++) {
+    const col = g[r][c].color;
+    if (g[r+1][c] && g[r+2][c] && g[r+1][c].color === col && g[r+2][c].color === col) {
+      set.add(r + ',' + c); set.add((r+1) + ',' + c); set.add((r+2) + ',' + c);
+    }
+  }
+  return set;
+}
+function validSwap(a, b) {
+  const g = cloneGrid();
+  doSwap(g, a, b);
+  return findMatches(g).size > 0;
+}
+function findHint() {
+  const cand = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (grid[r][c] && grid[r][c].special === 'prism') return [{ r, c }, { r, c: c < COLS-1 ? c+1 : c-1 }];
+    for (const [dr, dc] of [[0,1],[1,0]]) {
+      const r2 = r+dr, c2 = c+dc;
+      if (!inB(r2, c2) || !grid[r][c] || !grid[r2][c2]) continue;
+      if (grid[r][c].special === 'prism' || grid[r2][c2].special === 'prism') return [{ r, c }, { r: r2, c: c2 }];
+      if (validSwap({ r, c }, { r: r2, c: c2 })) cand.push([{ r, c }, { r: r2, c: c2 }]);
+    }
+  }
+  return cand.length ? cand[Math.floor(Math.random() * cand.length)] : null;
+}
+function reshuffle() {
+  const flat = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) flat.push(grid[r][c].color);
+  for (let tries = 0; tries < 60; tries++) {
+    for (let i = flat.length - 1; i > 0; i--) { const j = Math.random() * (i+1) | 0; [flat[i], flat[j]] = [flat[j], flat[i]]; }
+    const old = grid;
+    grid = grid.map((row, r) => row.map((_, c) => makeCell(flat[r * COLS + c])));
+    if (!findMatches(grid).size && findHint()) { syncDisp(); return true; }
+    grid = old;
+  }
+  buildGrid();
+  return true;
+}
+
+/* ---------- 特殊件与连锁收集 ---------- */
+function collectClear(initial, specialSwap, swapColor) {
+  // initial: Set("r,c") 初始匹配集；specialSwap: {cell:"r,c", otherColor} 交换触发
+  const clear = new Set(initial);
+  const queue = [...clear];
+  if (specialSwap) {
+    const [r, c] = specialSwap.cell.split(',').map(Number);
+    clear.add(specialSwap.cell);
+    queue.push(specialSwap.cell);
+    if (swapColor === -2) {
+      // 棱镜 + 棱镜：全场清除
+      for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++)
+        if (grid[rr][cc]) clear.add(rr + ',' + cc);
+    } else {
+      for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++)
+        if (grid[rr][cc] && grid[rr][cc].color === swapColor) clear.add(rr + ',' + cc);
+    }
+  }
+  // 集合中的特殊件引发链式爆炸
+  const exploded = new Set();
+  while (queue.length) {
+    const key = queue.pop();
+    if (exploded.has(key)) continue;
+    exploded.add(key);
+    const [r, c] = key.split(',').map(Number);
+    const cell = grid[r] && grid[r][c];
+    if (!cell) continue;
+    if (cell.special === 'h') {
+      for (let cc = 0; cc < COLS; cc++) { const k = r + ',' + cc; if (!clear.has(k) && grid[r][cc]) { clear.add(k); queue.push(k); } }
+    } else if (cell.special === 'v') {
+      for (let rr = 0; rr < ROWS; rr++) { const k = rr + ',' + c; if (!clear.has(k) && grid[rr][c]) { clear.add(k); queue.push(k); } }
+    } else if (cell.special === 'prism') {
+      for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++)
+        if (grid[rr][cc] && grid[rr][cc].color === cell.color) { const k = rr + ',' + cc; if (!clear.has(k)) { clear.add(k); queue.push(k); } }
+    }
+  }
+  return clear;
+}
+
+/* ---------- 主流程 ---------- */
+async function trySwap(a, b) {
+  if (busy || !started) return;
+  busy = true; hintPair = null;
+  const ca = grid[a.r][a.c], cb = grid[b.r][b.c];
+  if (!ca || !cb) { busy = false; return; }
+
+  const prismA = ca.special === 'prism', prismB = cb.special === 'prism';
+  await animSwap(a, b);
+  doSwapBoth(a, b);
+
+  let specialSwap = null;
+  if (prismA || prismB) {
+    // 棱镜交换：清全场对方颜色（棱镜+棱镜 → 全场）；doSwap 后棱镜位于对方格
+    const prismCellKey = prismA ? b.r + ',' + b.c : a.r + ',' + a.c;
+    const other = prismA ? cb.color : ca.color;
+    specialSwap = { cell: prismCellKey, otherColor: (prismA && prismB) ? -2 : other };
+    moves--; updateHUD(); sfxSwap();
+    await resolveFrom(new Set(), specialSwap, a, b);
+  } else {
+    const matches = findMatches(grid);
+    if (!matches.size) {
+      await animSwap(a, b);
+      doSwapBoth(a, b);
+      sfxBad(); busy = false;
+      return;
+    }
+    moves--; updateHUD(); sfxSwap();
+    await resolveFrom(matches, null, a, b);
+  }
+  afterMove();
+  busy = false;
+}
+async function resolveFrom(initial, specialSwap, swapA, swapB) {
+  let chain = 0;
+  let cur = initial;
+  while (true) {
+    chain++;
+    let clear;
+    if (chain === 1 && specialSwap) {
+      clear = collectClear(cur, specialSwap, specialSwap.otherColor);
+    } else {
+      clear = collectClear(cur, null);
+    }
+    if (!clear.size) break;
+    // 四连/五连检测：生成特殊件
+    const toMake = [];
+    const groupsByColor = {};
+    for (const key of clear) {
+      const [r, c] = key.split(',').map(Number);
+      const cell = grid[r][c]; if (!cell) continue;
+      (groupsByColor[cell.color] = groupsByColor[cell.color] || []).push({ r, c, key });
+    }
+    for (const color in groupsByColor) {
+      const cells = groupsByColor[color];
+      if (cells.length < 4) continue;
+      // 在交换点或组中心生成特殊件
+      let at = cells.find(x => (swapA && x.r === swapA.r && x.c === swapA.c) || (swapB && x.r === swapB.r && x.c === swapB.c));
+      if (!at) at = cells[Math.floor(cells.length / 2)];
+      const isPrism = cells.length >= 5;
+      toMake.push({ r: at.r, c: at.c, color: +color, special: isPrism ? 'prism' : (Math.random() < .5 ? 'h' : 'v') });
+    }
+    // 计分
+    const gain = clear.size * 60 * chain;
+    score += gain;
+    updateHUD(); flashChain(chain); sfxPop(chain);
+    spawnParticles(clear);
+    await animClear(clear);
+    // 应用消除 + 生成特殊件
+    for (const key of clear) {
+      const [r, c] = key.split(',').map(Number);
+      grid[r][c] = null; disp[r][c] = null;
+    }
+    for (const m of toMake) {
+      grid[m.r][m.c] = makeCell(m.color, m.special);
+      disp[m.r][m.c] = { x: m.c, y: m.r, vy: 0, scale: 0, alpha: 1, dying: 0, spawn: 1 };
+    }
+    sfxSpecial(toMake.length);
+    await collapse();
+    // 继续找新匹配
+    cur = findMatches(grid);
+    swapA = swapB = null; specialSwap = null;
+  }
+}
+async function collapse() {
+  // 下落 + 顶部补充
+  const falls = [];
+  for (let c = 0; c < COLS; c++) {
+    let write = ROWS - 1;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      if (grid[r][c]) {
+        if (write !== r) {
+          grid[write][c] = grid[r][c]; grid[r][c] = null;
+          disp[write][c] = disp[r][c]; disp[r][c] = null;
+          disp[write][c].y = r; // 从原位置落到位
+          falls.push({ r: write, c });
+        }
+        write--;
+      }
+    }
+    // 补充
+    let spawnY = -1;
+    for (let r = write; r >= 0; r--) {
+      grid[r][c] = makeCell(Math.floor(Math.random() * NCOLOR));
+      disp[r][c] = { x: c, y: spawnY, vy: 0, scale: 1, alpha: 1, dying: 0 };
+      disp[r][c].y = spawnY;
+      falls.push({ r, c, spawn: true });
+      spawnY--;
+    }
+  }
+  // 等待下落动画（渲染层 vy 驱动）
+  await new Promise(res => {
+    fallingTargets = falls;
+    fallingDone = res;
+  });
+}
+let fallingTargets = [], fallingDone = null;
+
+function afterMove() {
+  if (!findHint()) reshuffle();
+  if (score > best) { best = score; localStorage.setItem('prism.best', best); uiBest.textContent = best; }
+  if (moves <= 0) {
+    started = false;
+    const stars = score >= GOALS[2] ? 3 : score >= GOALS[1] ? 2 : score >= GOALS[0] ? 1 : 0;
+    msgBig.textContent = stars >= 1 ? '校准完成' : '校准中止';
+    msgSub.innerHTML = `最终读数 <b style="color:var(--accent)">${score}</b> · 本机最高 ${best}`;
+    renderStars(document.querySelector('.msg-card .stars-row'), stars);
+    overlay.classList.add('show');
+    sfxEnd(stars);
+  } else {
+    ensureNoDeadlock();
+  }
+}
+function ensureNoDeadlock() { if (!findHint()) reshuffle(); }
+
+/* ---------- 动画原语（渲染层缓动） ---------- */
+function animSwap(a, b) {
+  return new Promise(res => {
+    const da = disp[a.r][a.c], db = disp[b.r][b.c];
+    const t0 = performance.now(), dur = 170;
+    swapAnim = { a, b, da, db, t0, dur, res };
+  });
+}
+let swapAnim = null;
+function tickSwap(now) {
+  if (!swapAnim) return false;
+  const p = Math.min((now - swapAnim.t0) / swapAnim.dur, 1);
+  const e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+  const { a, b, da, db } = swapAnim;
+  da.x = a.c + (b.c - a.c) * e; da.y = a.r + (b.r - a.r) * e;
+  db.x = b.c + (a.c - b.c) * e; db.y = b.r + (a.r - b.r) * e;
+  if (p >= 1) { const res = swapAnim.res; swapAnim = null; res(); return true; }
+  return true;
+}
+function animClear(clear) {
+  return new Promise(res => {
+    const t0 = performance.now(), dur = 240;
+    for (const key of clear) {
+      const [r, c] = key.split(',').map(Number);
+      if (disp[r][c]) disp[r][c].dying = t0;
+    }
+    clearAnim = { t0, dur, res };
+  });
+}
+let clearAnim = null;
+function tickClear(now) {
+  if (!clearAnim) return;
+  const p = (now - clearAnim.t0) / clearAnim.dur;
+  if (p >= 1) { const res = clearAnim.res; clearAnim = null; res(); }
+}
+
+/* ---------- 渲染 ---------- */
+let gems = [];  // 离屏预渲染棋子
+function prerender() {
+  const s = Math.round(CELL * 2 * DPR);
+  gems = COLORS.map((c, i) => {
+    const oc = document.createElement('canvas'); oc.width = oc.height = s;
+    const g = oc.getContext('2d');
+    drawGem(g, s / 2, s / 2, s / 2 - DPR * 2, i);
+    return oc;
+  });
+}
+function drawGem(g, cx, cy, R, colorIdx, special) {
+  const c = COLORS[colorIdx];
+  // 外环
+  g.beginPath(); g.arc(cx, cy, R, 0, 7);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fill();
+  g.lineWidth = R * .16; g.strokeStyle = '#0e0f12';
+  g.stroke();
+  // 内色盘
+  const grad = g.createRadialGradient(cx - R * .35, cy - R * .4, R * .15, cx, cy, R);
+  grad.addColorStop(0, c.hi); grad.addColorStop(.55, c.main); grad.addColorStop(1, shade(c.main, -28));
+  g.beginPath(); g.arc(cx - R * .04, cy - R * .04, R * .8, 0, 7);
+  g.fillStyle = grad; g.fill();
+  g.lineWidth = R * .08; g.strokeStyle = 'rgba(255,255,255,.5)';
+  g.beginPath(); g.arc(cx - R * .04, cy - R * .04, R * .8, 0, 7); g.stroke();
+  // 高光
+  g.beginPath(); g.ellipse(cx - R * .3, cy - R * .36, R * .26, R * .14, -0.7, 0, 7);
+  g.fillStyle = 'rgba(255,255,255,.5)'; g.fill();
+  if (special === 'h' || special === 'v') {
+    // 条纹：三道横/竖刻线
+    g.save();
+    g.beginPath(); g.arc(cx, cy, R * .8, 0, 7); g.clip();
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = R * .1;
+    if (special === 'h') for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(cx - R, cy + i * R * .38); g.lineTo(cx + R, cy + i * R * .38); g.stroke(); }
+    else for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(cx + i * R * .38, cy - R); g.lineTo(cx + i * R * .38, cy + R); g.stroke(); }
+    g.restore();
+  } else if (special === 'prism') {
+    // 棱镜：白心 + 六芒
+    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = R * .09;
+    g.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3 - Math.PI / 2;
+      const px = cx + Math.cos(a) * R * .52, py = cy + Math.sin(a) * R * .52;
+      i ? g.lineTo(px, py) : g.moveTo(px, py);
+    }
+    g.closePath(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    g.beginPath(); g.arc(cx, cy, R * .16, 0, 7); g.fill();
+  }
+}
+function shade(hex, pct) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, Math.min(255, (n >> 16) + (n >> 16) * pct / 100));
+  const gg = Math.max(0, Math.min(255, ((n >> 8) & 255) + ((n >> 8) & 255) * pct / 100));
+  const b = Math.max(0, Math.min(255, ((n & 255)) + (n & 255) * pct / 100));
+  return `rgb(${r|0},${gg|0},${b|0})`;
+}
+
+function draw(now) {
+  const w = BW, h = ROWS * CELL;
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  // 面板底 + 刻线
+  const css = getComputedStyle(document.documentElement);
+  ctx.fillStyle = css.getPropertyValue('--panel-deep').trim();
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = css.getPropertyValue('--line').trim();
+  ctx.lineWidth = 1;
+  for (let i = 1; i < COLS; i++) { ctx.beginPath(); ctx.moveTo(i * CELL + .5, 0); ctx.lineTo(i * CELL + .5, h); ctx.stroke(); }
+  for (let i = 1; i < ROWS; i++) { ctx.beginPath(); ctx.moveTo(0, i * CELL + .5); ctx.lineTo(w, i * CELL + .5); ctx.stroke(); }
+  // 四角对位标记
+  ctx.strokeStyle = css.getPropertyValue('--line-strong').trim(); ctx.lineWidth = 2;
+  for (const [x, y, dx, dy] of [[6, 6, 1, 1], [w-6, 6, -1, 1], [6, h-6, 1, -1], [w-6, h-6, -1, -1]]) {
+    ctx.beginPath(); ctx.moveTo(x + dx*10, y); ctx.lineTo(x, y); ctx.lineTo(x, y + dy*10); ctx.stroke();
+  }
+  // 选中光晕
+  if (sel) {
+    ctx.fillStyle = css.getPropertyValue('--accent-soft').trim();
+    ctx.fillRect(sel.c * CELL, sel.r * CELL, CELL, CELL);
+    ctx.strokeStyle = css.getPropertyValue('--accent').trim(); ctx.lineWidth = 2.5;
+    ctx.strokeRect(sel.c * CELL + 2, sel.r * CELL + 2, CELL - 4, CELL - 4);
+  }
+  // 提示脉冲
+  if (hintPair) {
+    const p = (now % 1200) / 1200;
+    ctx.strokeStyle = css.getPropertyValue('--accent').trim();
+    ctx.globalAlpha = .35 + .3 * Math.sin(p * 6.28);
+    ctx.lineWidth = 3;
+    for (const pt of hintPair) ctx.strokeRect(pt.c * CELL + 4, pt.r * CELL + 4, CELL - 8, CELL - 8);
+    ctx.globalAlpha = 1;
+  }
+  // 键盘光标
+  if (cursor.show) {
+    ctx.strokeStyle = css.getPropertyValue('--ink-dim').trim(); ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.strokeRect(cursor.c * CELL + 3, cursor.r * CELL + 3, CELL - 6, CELL - 6);
+    ctx.setLineDash([]);
+  }
+  // 棋子
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const cell = grid[r] && grid[r][c], d = disp[r] && disp[r][c];
+    if (!cell || !d) continue;
+    const x = (d.x + .5) * CELL, y = (d.y + .5) * CELL;
+    let scale = d.scale, alpha = d.alpha;
+    if (d.dying) {
+      const p = Math.min((now - d.dying) / 240, 1);
+      scale = 1 - p * .9; alpha = 1 - p;
+    }
+    if (scale <= 0 || alpha <= 0) continue;
+    const img = gems[cell.color];
+    const R = CELL * .5 * scale;
+    ctx.globalAlpha = alpha;
+    if (img) ctx.drawImage(img, x - R, y - R, R * 2, R * 2);
+    // 特殊标记（动态画，因为预渲染按颜色）
+    if (cell.special) drawGemMarker(ctx, x, y, R, cell.special);
+    ctx.globalAlpha = 1;
+    // 出生的缩放动画
+    if (d.spawn) { d.scale = Math.min(1, d.scale + .08); if (d.scale >= 1) d.spawn = 0; }
+  }
+  // 下落物理
+  let stillFalling = false;
+  if (fallingTargets) {
+    for (const f of fallingTargets) {
+      const d = disp[f.r][f.c];
+      if (!d) continue;
+      const targetY = f.r;
+      if (d.y < targetY - .01) {
+        stillFalling = true;
+        d.vy = Math.min(d.vy + .01, .45);
+        d.y += d.vy;
+        if (d.y >= targetY) { d.y = targetY; d.vy = 0; }
+      }
+    }
+    if (!stillFalling) { const res = fallingDone; fallingTargets = null; if (res) res(); }
+  }
+  // 交换动画
+  tickSwap(now);
+  tickClear(now);
+  // 粒子
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.vy += .12; p.life -= .022;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.max(p.life, 0);
+    ctx.fillStyle = p.c;
+    ctx.fillRect(p.x - p.s/2, p.y - p.s/2, p.s, p.s);
+    ctx.globalAlpha = 1;
+  }
+}
+function drawGemMarker(ctx, x, y, R, special) {
+  ctx.save();
+  if (special === 'h') {
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = R * .1;
+    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(x - R*.7, y + i * R * .3); ctx.lineTo(x + R*.7, y + i * R * .3); ctx.stroke(); }
+  } else if (special === 'v') {
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = R * .1;
+    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(x + i * R * .3, y - R*.7); ctx.lineTo(x + i * R * .3, y + R*.7); ctx.stroke(); }
+  } else if (special === 'prism') {
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = R * .09;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3 - Math.PI / 2 + performance.now() / 900;
+      const px = x + Math.cos(a) * R * .5, py = y + Math.sin(a) * R * .5;
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.beginPath(); ctx.arc(x, y, R * .14, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+function spawnParticles(clear) {
+  for (const key of clear) {
+    const [r, c] = key.split(',').map(Number);
+    const cell = grid[r] && grid[r][c];
+    const col = cell ? COLORS[cell.color].hi : '#fff';
+    const cx = (c + .5) * CELL, cy = (r + .5) * CELL;
+    for (let i = 0; i < 5; i++) {
+      const a = Math.random() * 6.28, s = 1.5 + Math.random() * 3;
+      particles.push({ x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, s: 2 + Math.random() * 3, life: 1, c: col });
+    }
+  }
+  if (particles.length > 260) particles.splice(0, particles.length - 260);
+}
+
+/* ---------- HUD ---------- */
+function updateHUD() {
+  uiScore.textContent = score;
+  uiMoves.textContent = Math.max(moves, 0);
+  goalFill.style.width = Math.min(100, score / GOALS[2] * 100) + '%';
+  document.querySelectorAll('.goal-row .star').forEach((s, i) => s.classList.toggle('lit', score >= GOALS[i]));
+}
+function renderStars(container, lit) {
+  if (!container) return;
+  container.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const s = document.createElement('span');
+    s.className = 'star' + (i < lit ? ' lit' : '');
+    s.textContent = '◆';
+    container.appendChild(s);
+  }
+}
+function flashChain(chain) {
+  if (chain < 2) return;
+  chainTag.textContent = '连锁 ×' + chain;
+  chainTag.classList.remove('show'); void chainTag.offsetWidth;
+  chainTag.classList.add('show');
+}
+
+/* ---------- 音效（Web Audio 合成） ---------- */
+let AC = null;
+function ac() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; }
+function tone(freq, dur, gain, type = 'sine', when = 0) {
+  if (!soundOn) return;
+  try {
+    const ctxA = ac(), o = ctxA.createOscillator(), g = ctxA.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, ctxA.currentTime + when);
+    g.gain.exponentialRampToValueAtTime(.0001, ctxA.currentTime + when + dur);
+    o.connect(g).connect(ctxA.destination);
+    o.start(ctxA.currentTime + when); o.stop(ctxA.currentTime + when + dur);
+  } catch {}
+}
+const sfxSwap = () => tone(520, .07, .08, 'square');
+const sfxBad = () => tone(180, .12, .1, 'sawtooth');
+const sfxPop = chain => { const base = 440 * Math.pow(1.16, Math.min(chain, 8)); tone(base, .12, .1, 'triangle'); tone(base * 1.5, .1, .06, 'sine', .04); };
+const sfxSpecial = n => { if (n) { tone(880, .18, .1, 'sine'); tone(1320, .22, .07, 'sine', .08); } };
+const sfxEnd = stars => { tone(523, .15, .1); if (stars) { tone(659, .15, .1, 'sine', .15); tone(784, .2, .1, 'sine', .3); if (stars >= 2) tone(1046, .3, .1, 'sine', .45); } else tone(220, .3, .1, 'sawtooth', .15); };
+
+/* ---------- 输入 ---------- */
+function cellFromEvent(e) {
+  const rect = cv.getBoundingClientRect();
+  const px = (e.clientX - rect.left) / rect.width * COLS;
+  const py = (e.clientY - rect.top) / rect.height * ROWS;
+  const c = Math.floor(px), r = Math.floor(py);
+  return inB(r, c) ? { r, c } : null;
+}
+let dragStart = null;
+cv.addEventListener('pointerdown', e => {
+  if (!started || busy) return;
+  const cell = cellFromEvent(e); if (!cell) return;
+  cv.setPointerCapture(e.pointerId);
+  dragStart = cell;
+});
+cv.addEventListener('pointermove', e => {
+  if (!dragStart || !started || busy) return;
+  const cell = cellFromEvent(e); if (!cell) return;
+  const dr = cell.r - dragStart.r, dc = cell.c - dragStart.c;
+  if (Math.abs(dr) + Math.abs(dc) === 1) {
+    const a = dragStart, b = cell;
+    dragStart = null;
+    sel = null;
+    trySwap(a, b);
+  }
+});
+cv.addEventListener('pointerup', e => {
+  if (!started || busy) { dragStart = null; return; }
+  const cell = cellFromEvent(e);
+  if (cell && dragStart && cell.r === dragStart.r && cell.c === dragStart.c) {
+    // 点选模式
+    if (sel && (Math.abs(sel.r - cell.r) + Math.abs(sel.c - cell.c) === 1)) {
+      const a = sel, b = cell;
+      sel = null; dragStart = null;
+      trySwap(a, b);
+      return;
+    }
+    sel = (sel && sel.r === cell.r && sel.c === cell.c) ? null : cell;
+    sfxSwap();
+  }
+  dragStart = null;
+});
+// 键盘光标
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = e.key;
+  if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(k)) e.preventDefault();
+  if (k === 'h' || k === 'H') { showHint(); return; }
+  if (!started) return;
+  cursor.show = true;
+  if (k === 'ArrowLeft') cursor.c = Math.max(0, cursor.c - 1);
+  else if (k === 'ArrowRight') cursor.c = Math.min(COLS - 1, cursor.c + 1);
+  else if (k === 'ArrowUp') cursor.r = Math.max(0, cursor.r - 1);
+  else if (k === 'ArrowDown') cursor.r = Math.min(ROWS - 1, cursor.r + 1);
+  else if (k === ' ') {
+    if (sel && Math.abs(sel.r - cursor.r) + Math.abs(sel.c - cursor.c) === 1) {
+      const a = sel, b = { r: cursor.r, c: cursor.c };
+      sel = null; trySwap(a, b);
+    } else {
+      sel = { r: cursor.r, c: cursor.c };
+      sfxSwap();
+    }
+  }
+});
+
+/* ---------- 提示/新局/开关 ---------- */
+function showHint() {
+  if (!started || busy) return;
+  hintPair = findHint();
+  hintT = performance.now();
+  setTimeout(() => { hintPair = null; }, 3000);
+}
+$('btnHint').addEventListener('click', showHint);
+$('btnNew').addEventListener('click', () => newGame());
+$('btnSound').addEventListener('click', () => {
+  soundOn = !soundOn;
+  $('btnSound').classList.toggle('on', soundOn);
+  if (soundOn) sfxSwap();
+});
+$('btnTheme').addEventListener('click', () => {
+  const cur = document.documentElement.dataset.theme;
+  document.documentElement.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+  $('btnTheme').textContent = document.documentElement.dataset.theme === 'dark' ? '暗房' : '亮房';
+});
+$('btnStart').addEventListener('click', () => {
+  overlay.classList.remove('show');
+  newGame();
+});
+function newGame() {
+  score = 0; moves = TOTAL_MOVES;
+  sel = null; particles = []; hintPair = null;
+  buildGrid();
+  updateHUD();
+  started = true; busy = false;
+  overlay.classList.remove('show');
+}
+
+/* ---------- 尺寸与主循环 ---------- */
+function resize() {
+  const rect = cv.getBoundingClientRect();
+  cv.width = Math.round(rect.width * DPR);
+  cv.height = Math.round(rect.width * (ROWS / COLS) * DPR);
+  SCALE = cv.width / BW;
+  prerender();
+}
+window.addEventListener('resize', resize);
+
+let lastFrame = 0;
+function loop(now) {
+  draw(now);
+  requestAnimationFrame(loop);
+}
+
+/* ---------- 启动 ---------- */
+uiBest.textContent = best;
+updateHUD();
+resize();
+buildGrid();
+started = false;
+requestAnimationFrame(t => { lastFrame = t; requestAnimationFrame(loop); });
+</script>
+</body>
+</html>
