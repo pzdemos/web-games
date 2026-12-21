@@ -6,6 +6,7 @@
 
 | 游戏 | 包名 | 在线访问 | 构建产物 |
 |------|------|---------|---------|
+| 数独早报 | —（单文件+manifest+sw，手动 cp 部署） | https://sudoku.haoaiganfan.top | `/var/www/sudoku` |
 | 棱镜 PRISM 三消 | —（单文件） | https://prism.haoaiganfan.top | `/var/www/prism` |
 | 星际弹珠 ASTRO PINBALL | —（单文件） | https://pinball.haoaiganfan.top | `/var/www/pinball` |
 | 电报房·打字竞速 | —（单文件） | https://type.haoaiganfan.top | `/var/www/type` |
