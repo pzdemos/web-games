@@ -6,6 +6,7 @@
 
 | 游戏 | 包名 | 在线访问 | 构建产物 |
 |------|------|---------|---------|
+| 棱镜 PRISM 三消 | —（单文件） | https://prism.haoaiganfan.top | `/var/www/prism` |
 | 星际弹珠 ASTRO PINBALL | —（单文件） | https://pinball.haoaiganfan.top | `/var/www/pinball` |
 | 电报房·打字竞速 | —（单文件） | https://type.haoaiganfan.top | `/var/www/type` |
 | 拳皇 KOF | `@wg/kof` | https://kof.haoaiganfan.top | `/var/www/kof` |
@@ -21,6 +22,7 @@
 
 ## 非工程化成员
 
+- **`games/prism/`** — 棱镜 PRISM 三消：经典 match-3（条纹/棱镜特殊件/连锁倍率/洗牌），单文件游戏本体，部署 `/var/www/prism`
 - **`games/pinball/`** — 星际弹珠：自研 2D 弹珠物理（面法线碰撞/胶囊挡板/闸门通道），单文件游戏本体，部署 `/var/www/pinball`
 - **`games/typing/`** — 电报房·打字竞速：`index.html` 单文件游戏本体（中英双语时间制竞速/速度曲线/本地战绩，部署 `/var/www/type`）
 - **`games/sokoban/`** — 推箱子：`index.html`（游戏本体，内嵌 57 关）+ `server.py`（stdlib 静态+进度 API，systemd `sokoban.service`，端口 2050）+ `pipeline/`（关卡生成管线：设计/随机生成/A* 求解验证/房间组合，产物已嵌入 index.html）
