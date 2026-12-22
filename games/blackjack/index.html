@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>BLACKJACK DECO · 装饰艺术牌桌</title>
+<meta name="description" content="1920s 装饰艺术风格的 21 点牌桌：Hit/Stand/Double、软硬 A 计分、庄家 S17 规则、Blackjack 3:2 赔付。全部本地发牌。">
+<link rel="stylesheet" href="https://libs.haoaiganfan.top/fonts/fonts.css">
+<style>
+:root {
+  --serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'Georgia', serif;
+  --mono: 'IBM Plex Mono', 'SF Mono', 'Menlo', monospace;
+  --fs-1: clamp(24px, 4.4vw, 36px);
+}
+[data-theme="dark"] {
+  --felt: #1d4d3a;
+  --felt-deep: #143529;
+  --gold: #d4af37;
+  --gold-dim: #9d8330;
+  --gold-soft: rgba(212, 175, 55, .12);
+  --ivory: #f4eede;
+  --ivory-dim: rgba(244, 238, 222, .55);
+  --ink: #f4eede;
+  --ink-dim: #c8bfa8;
+  --ink-faint: #8f8770;
+  --panel: #123327;
+  --line: rgba(212, 175, 55, .35);
+  --line-soft: rgba(212, 175, 55, .16);
+  --red: #c94f3d;
+  --shadow: 0 18px 44px -18px rgba(0, 0, 0, .6);
+}
+[data-theme="light"] {
+  --felt: #3d7a5e;
+  --felt-deep: #2d614b;
+  --gold: #a8852a;
+  --gold-dim: #85701f;
+  --gold-soft: rgba(168, 133, 42, .12);
+  --ivory: #fdfaf0;
+  --ivory-dim: rgba(253, 250, 240, .6);
+  --ink: #1c1a12;
+  --ink-dim: #5a5442;
+  --ink-faint: #8b8266;
+  --panel: #2d614b;
+  --line: rgba(168, 133, 42, .5);
+  --line-soft: rgba(168, 133, 42, .25);
+  --red: #b34534;
+  --shadow: 0 18px 44px -20px rgba(30, 50, 40, .55);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  background: var(--felt);
+  background-image:
+    repeating-conic-gradient(from 0deg at 50% -30%, rgba(212,175,55,.05) 0 6deg, transparent 6deg 12deg),
+    radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.06), transparent 60%),
+    radial-gradient(ellipse at 50% 130%, rgba(0,0,0,.35), transparent 65%);
+  color: var(--ink); font-family: var(--mono); -webkit-font-smoothing: antialiased;
+  overflow-x: hidden; transition: background .4s;
+}
+::selection { background: var(--gold-soft); }
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.wrap { max-width: 700px; margin: 0 auto; padding: 22px 18px 50px; position: relative; z-index: 1; }
+
+/* Art Deco 装饰边框 */
+.deco-border { border: 2px solid var(--line); border-radius: 4px; position: relative; }
+.deco-border::before { content: ''; position: absolute; inset: 4px; border: 1px solid var(--line-soft); border-radius: 2px; pointer-events: none; }
+
+/* ---------- 招牌 ---------- */
+header { text-align: center; padding: 6px 0 20px; position: relative; }
+.deco-lines { display: flex; align-items: center; gap: 14px; justify-content: center; margin-bottom: 10px; }
+.deco-lines .l { flex: 1; max-width: 180px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.deco-lines .fan { width: 22px; height: 12px; color: var(--gold); }
+h1 { font-family: var(--serif); font-size: var(--fs-1); font-weight: 900; letter-spacing: 10px; color: var(--gold);
+  text-transform: uppercase; }
+h1 small { display: block; font-size: 12px; letter-spacing: 8px; color: var(--ink-dim); margin-top: 8px; font-weight: 500; }
+.head-tools { position: absolute; right: 0; top: 8px; display: flex; gap: 8px; }
+.tool-btn { border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; font-size: 11px;
+  letter-spacing: 1px; color: var(--ink-dim); font-family: var(--mono); transition: color .18s, border-color .18s; }
+.tool-btn:hover { color: var(--gold); border-color: var(--gold); }
+.tool-btn.on { color: var(--gold); border-color: var(--gold); background: var(--gold-soft); }
+
+/* ---------- 牌桌区 ---------- */
+.table { background: var(--panel); border: 2px solid var(--gold-dim); border-radius: 16px;
+  box-shadow: var(--shadow), inset 0 0 60px rgba(0, 0, 0, .25); padding: 18px 18px 20px; position: relative; overflow: hidden; }
+.table::before { content: ''; position: absolute; inset: 6px; border: 1px solid var(--line-soft); border-radius: 10px; pointer-events: none; }
+
+.area { position: relative; z-index: 1; }
+.area-label { text-align: center; font-size: 10px; letter-spacing: 6px; color: var(--ivory-dim); margin-bottom: 10px;
+  text-transform: uppercase; }
+.cards { display: flex; justify-content: center; gap: -18px; min-height: 108px; align-items: center; margin-bottom: 6px; }
+.card-slot { width: 74px; height: 104px; margin: 0 -9px; position: relative; perspective: 600px; }
+@keyframes dealin { from { transform: translateY(-26px) rotate(4deg); opacity: 0; } }
+.pcard { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2,.9,.3,1); }
+.pcard.down .inner { transform: rotateY(180deg); }
+.pcard .inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2,.9,.3,1); }
+.card-face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 7px;
+  display: grid; place-items: center; }
+.card-front { background: linear-gradient(150deg, #fbf7ea, #ece5cf); border: 1px solid #b9b09a;
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.5), 0 4px 10px rgba(0,0,0,.3); }
+.card-front .rank-suit { position: absolute; top: 4px; left: 6px; text-align: left; line-height: 1.05;
+  font-family: var(--serif); font-weight: 700; font-size: 15px; }
+.card-front .rank-suit small { display: block; font-size: 12px; }
+.card-front .big-suit { font-size: 30px; opacity: .85; }
+.card-front.red { color: #b3362c; }
+.card-front.black { color: #23201a; }
+.card-back { transform: rotateY(180deg);
+  background:
+    repeating-conic-gradient(from 45deg at 50% 50%, var(--gold-dim) 0 12deg, #262014 12deg 24deg);
+  border: 3px solid var(--gold); box-shadow: inset 0 0 0 4px rgba(0,0,0,.25); }
+.score-tag { text-align: center; font-family: var(--mono); font-size: 13px; letter-spacing: 1px; color: var(--gold); }
+.score-tag em { font-style: normal; color: var(--ink-dim); font-size: 11px; letter-spacing: 2px; margin-right: 6px; }
+
+/* 中央信息 */
+.message { text-align: center; min-height: 54px; padding: 8px 0; display: grid; place-items: center; }
+.message .big { font-family: var(--serif); font-size: clamp(22px, 5vw, 32px); font-weight: 900; letter-spacing: 8px;
+  color: var(--gold); text-transform: uppercase; }
+.message .big.lose { color: var(--ivory-dim); }
+.message .big.win { color: var(--gold); }
+.message .big.bust { color: var(--red); }
+.message .sub { font-size: 12px; letter-spacing: 2px; color: var(--ink-dim); margin-top: 6px; font-family: var(--mono); }
+.dealer-peek { font-size: 11px; color: var(--ink-faint); letter-spacing: 2px; }
+
+/* ---------- 操作区 ---------- */
+.controls { margin-top: 14px; display: grid; gap: 12px; }
+.bet-panel { background: var(--gold-soft); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.bet-row { display: flex; align-items: center; justify-content: center; gap: 9px; flex-wrap: wrap; }
+.chip-btn { width: 52px; height: 52px; border-radius: 50%; position: relative; font-family: var(--mono);
+  font-weight: 700; font-size: 13px; color: #221a08;
+  display: grid; place-items: center;
+  background:
+    radial-gradient(circle at 50% 42%, #fdf6df 0 56%, transparent 57%),
+    repeating-conic-gradient(#fdf6df 0 20deg, #2b2416 20deg 40deg);
+  border: 3px solid rgba(255,255,255,.65); box-shadow: 0 4px 10px rgba(0,0,0,.35), inset 0 0 6px rgba(0,0,0,.2);
+  transition: transform .12s; }
+.chip-btn:hover { transform: translateY(-3px); }
+.chip-btn:active { transform: translateY(1px); }
+.chip-btn .cv { position: relative; z-index: 1; }
+.bet-display { text-align: center; font-family: var(--mono); margin: 10px 0; }
+.bet-display .amt { font-size: 24px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
+.bet-display .lb { font-size: 10px; letter-spacing: 4px; color: var(--ivory-dim); }
+.action-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.act-btn { border: 2px solid var(--gold); border-radius: 10px; padding: 12px 22px;
+  font-family: var(--mono); font-size: 14px; font-weight: 700; letter-spacing: 3px; color: var(--gold);
+  background: var(--gold-soft); transition: all .15s; }
+.act-btn:hover:not(:disabled) { filter: brightness(1.15); }
+.act-btn:active:not(:disabled) { transform: translateY(2px); }
+.act-btn:disabled { opacity: .35; cursor: not-allowed; }
+.act-btn.primary { background: var(--gold); color: #221a08; }
+.act-btn.small { padding: 9px 16px; font-size: 12px; letter-spacing: 2px; }
+
+/* ---------- HUD ---------- */
+.hud { margin-top: 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.hud .cell { background: rgba(0,0,0,.18); border: 1px solid var(--line-soft); border-radius: 8px;
+  padding: 6px 8px; text-align: center; }
+.hud .cell span { display: block; font-size: 9px; letter-spacing: 2px; color: var(--ivory-dim); margin-bottom: 2px; }
+.hud .cell b { font-family: var(--mono); font-size: 15px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.hud .cell b.plain { color: var(--ink); }
+
+/* ---------- 遮罩 ---------- */
+.overlay { position: absolute; inset: 0; display: none; place-items: center; z-index: 20;
+  background: rgba(10, 24, 18, .82); backdrop-filter: blur(3px); }
+.overlay.show { display: grid; }
+.ov-card { text-align: center; padding: 18px; }
+.ov-card .big { font-family: var(--serif); font-size: clamp(24px, 6vw, 36px); font-weight: 900;
+  letter-spacing: 6px; color: var(--gold); }
+.ov-card .sub { margin-top: 12px; font-size: 13px; color: var(--ink-dim); line-height: 2; font-family: var(--mono); }
+.ov-card .sub b { color: var(--gold); }
+
+.keys { margin-top: 14px; text-align: center; font-size: 11px; color: var(--ink-faint); letter-spacing: .5px; line-height: 2; }
+.keys kbd { font-family: var(--mono); border: 1px solid var(--ink-faint); border-bottom-width: 2px;
+  border-radius: 4px; padding: 0 5px; font-size: 10px; color: var(--ink-dim); }
+footer { margin-top: 22px; text-align: center; font-size: 11px; letter-spacing: 2px; color: var(--ink-faint); }
+footer a { color: var(--ink-dim); text-decoration: none; border-bottom: 1px solid var(--ink-faint); }
+footer a:hover { color: var(--gold); border-color: var(--gold); }
+
+@media (max-width: 480px) {
+  .wrap { padding: 14px 10px 40px; }
+  .table { padding: 12px 10px 14px; }
+  .card-slot { width: 60px; height: 86px; margin: 0 -7px; }
+  .cards { min-height: 90px; }
+  .hud { grid-template-columns: repeat(2, 1fr); }
+  .bet-row { gap: 6px; }
+  .chip-btn { width: 46px; height: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="deco-lines"><span class="l"></span>
+      <svg class="fan" viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+        <path d="M2 11 L11 1 L20 11"/><path d="M5 11 L11 4 L17 11"/><path d="M8 11 L11 7 L14 11"/>
+      </svg>
+      <span class="l"></span>
+    </div>
+    <h1>Blackjack<small>装饰艺术牌桌 · 二十一点</small></h1>
+    <div class="head-tools">
+      <button class="tool-btn" id="btnSound">音效</button>
+      <button class="tool-btn" id="btnTheme">日场</button>
+    </div>
+  </header>
+
+  <div class="table">
+    <div class="area">
+      <div class="area-label">Dealer 庄家</div>
+      <div class="cards" id="dealerCards"></div>
+      <div class="score-tag" id="dealerScore"></div>
+    </div>
+
+    <div class="message" id="msgEl">
+      <div>
+        <div class="big" id="msgBig">Place Your Bet</div>
+        <div class="sub" id="msgSub">选择筹码下注 · 点击发牌</div>
+      </div>
+    </div>
+
+    <div class="area">
+      <div class="area-label">Player 玩家</div>
+      <div class="cards" id="playerCards"></div>
+      <div class="score-tag" id="playerScore"></div>
+    </div>
+
+    <div class="controls">
+      <div class="bet-panel" id="betPanel">
+        <div class="bet-row" id="chipRow"></div>
+        <div class="bet-display"><div class="amt" id="betAmt">0</div><div class="lb">BET 本局注金</div></div>
+        <div class="action-row">
+          <button class="act-btn small" id="btnClearBet">清空注金</button>
+          <button class="act-btn small" id="btnRepeat">重复上注</button>
+          <button class="act-btn primary" id="btnDeal">发 牌 DEAL</button>
+        </div>
+      </div>
+      <div class="action-row" id="playPanel" hidden>
+        <button class="act-btn primary" id="btnHit">要牌 HIT</button>
+        <button class="act-btn" id="btnStand">停牌 STAND</button>
+        <button class="act-btn" id="btnDouble">加倍 DOUBLE</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlayEl">
+      <div class="ov-card">
+        <div class="big" id="ovBig">重整旗鼓</div>
+        <div class="sub" id="ovSub"></div>
+        <button class="act-btn primary" id="btnReset">再入座 · 领 1000</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="cell"><span>BANK 本金</span><b id="uiBank">1000</b></div>
+    <div class="cell"><span>ROUNDS 局数</span><b class="plain" id="uiRounds">0</b></div>
+    <div class="cell"><span>W/L/P 胜负平</span><b class="plain" id="uiWlp">0/0/0</b></div>
+    <div class="cell"><span>STREAK 连胜</span><b class="plain" id="uiStreak">0</b></div>
+  </div>
+
+  <div class="keys">
+    <kbd>H</kbd> 要牌 · <kbd>S</kbd> 停牌 · <kbd>D</kbd> 加倍（仅首两张） · 庄家软 17 停牌 · Blackjack 赔 3:2
+  </div>
+  <footer>BLACKJACK DECO · 1920s 装饰艺术牌桌 —— <a href="https://games.haoaiganfan.top" target="_blank" rel="noopener">游戏厅</a> 出品</footer>
+</div>
+
+<script>
+'use strict';
+/* ================================================================
+   ArtDeco 21 点 —— 单副每手重洗 / S17 / BJ 3:2 / Double
+================================================================ */
+const $ = id => document.getElementById(id);
+const SUITS = ['♠', '♥', '♦', '♣'];
+const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const CHIPS = [25, 50, 100, 500];
+const PREF_KEY = 'bjdeco.pref', STAT_KEY = 'bjdeco.stats';
+
+function loadJSON(k, fb) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; } catch { return fb; } }
+function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+
+/* ---------- 状态 ---------- */
+let bank = 1000, bet = 0, lastBet = 0;
+let deck = [];
+let pendingRig = null;      // 发牌校准接口（确定性测试用）：window.__rig(cards) 设置后，下一局用此牌序
+window.__rig = cards => { pendingRig = cards.slice().reverse(); };
+let player = [], dealer = [];
+let phase = 'betting'; // betting | player | dealer | settle
+let holeHidden = true;
+let stats = loadJSON(STAT_KEY, { rounds: 0, w: 0, l: 0, p: 0, streak: 0, maxStreak: 0, resets: 0 });
+let pref = loadJSON(PREF_KEY, { theme: 'dark', sound: true });
+let soundOn = pref.sound !== false;
+
+/* ---------- 牌堆 ---------- */
+function shuffle() {
+  deck = [];
+  for (const s of SUITS) for (const r of RANKS) deck.push({ r, s });
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.random() * (i + 1) | 0;
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+}
+function draw() { if (!deck.length) shuffle(); return deck.pop(); }
+function cardValue(r) { return r === 'A' ? 11 : (['J', 'Q', 'K'].includes(r) ? 10 : +r); }
+function handValue(cards) {
+  let sum = 0, aces = 0;
+  for (const c of cards) { sum += cardValue(c.r); if (c.r === 'A') aces++; }
+  while (sum > 21 && aces > 0) { sum -= 10; aces--; }
+  const soft = aces > 0; // 仍有 A 按 11 计
+  return { sum, soft };
+}
+function isBJ(cards) { return cards.length === 2 && handValue(cards).sum === 21; }
+
+/* ---------- 渲染 ---------- */
+let animFrom = { player: -1, dealer: -1 };
+function renderHand(el, cards, hideHole, from) {
+  el.innerHTML = '';
+  cards.forEach((c, i) => {
+    const slot = document.createElement('div');
+    slot.className = 'card-slot';
+    if (from !== undefined && i >= from) slot.style.animation = 'dealin .32s cubic-bezier(.2,.9,.3,1)';
+    const hidden = hideHole && i === 1;
+    const red = c.s === '♥' || c.s === '♦';
+    slot.innerHTML = `
+      <div class="pcard ${hidden ? 'down' : ''}">
+        <div class="inner">
+          <div class="card-face card-front ${red ? 'red' : 'black'}">
+            <div class="rank-suit">${c.r}<small>${c.s}</small></div>
+            <div class="big-suit">${c.s}</div>
+          </div>
+          <div class="card-face card-back"></div>
+        </div>
+      </div>`;
+    el.appendChild(slot);
+  });
+}
+function updateHUD() {
+  $('uiBank').textContent = bank;
+  $('uiRounds').textContent = stats.rounds;
+  $('uiWlp').textContent = `${stats.w}/${stats.l}/${stats.p}`;
+  $('uiStreak').textContent = stats.streak + (stats.maxStreak > 0 ? ` (峰值${stats.maxStreak})` : '');
+}
+function showMsg(big, sub, cls) {
+  const b = $('msgBig');
+  b.textContent = big;
+  b.className = 'big ' + (cls || '');
+  $('msgSub').textContent = sub || '';
+}
+function showScores(hideDealerHole) {
+  const pv = handValue(player);
+  $('playerScore').innerHTML = `<em>PLAYER</em> ${pv.sum}${pv.soft && pv.sum !== 21 ? ' (soft)' : ''}`;
+  if (hideDealerHole && dealer.length >= 2) {
+    $('dealerScore').innerHTML = `<em>DEALER</em> ${cardValue(dealer[0].r)} + ?`;
+  } else if (dealer.length) {
+    const dv = handValue(dealer);
+    $('dealerScore').innerHTML = `<em>DEALER</em> ${dv.sum}${dv.soft && dv.sum !== 21 ? ' (soft)' : ''}`;
+  } else {
+    $('dealerScore').textContent = '';
+  }
+}
+function setPanels(mode) {
+  $('betPanel').hidden = mode !== 'betting';
+  $('playPanel').hidden = mode !== 'player';
+  $('btnDouble').disabled = !(player.length === 2 && bank >= bet);
+}
+
+/* ---------- 音效 ---------- */
+let AC = null;
+function ac() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; }
+function swish() {
+  if (!soundOn) return;
+  try {
+    const a = ac(), n = a.sampleRate * .12, buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = a.createBufferSource(); src.buffer = buf;
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = .8;
+    const g = a.createGain(); g.gain.value = .12;
+    src.connect(f).connect(g).connect(a.destination); src.start();
+  } catch {}
+}
+function clink() {
+  if (!soundOn) return;
+  try {
+    const a = ac(), o = a.createOscillator(), g = a.createGain();
+    o.type = 'sine'; o.frequency.value = 1450;
+    g.gain.setValueAtTime(.1, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .18);
+    o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .18);
+  } catch {}
+}
+function fanfare(win) {
+  if (!soundOn) return;
+  try {
+    const a = ac();
+    const seq = win ? [523, 659, 784, 1046] : [392, 330, 262];
+    seq.forEach((f, i) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(.09, a.currentTime + i * .12);
+      g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + i * .12 + .3);
+      o.connect(g).connect(a.destination);
+      o.start(a.currentTime + i * .12); o.stop(a.currentTime + i * .12 + .3);
+    });
+  } catch {}
+}
+
+/* ---------- 流程 ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function startBet() {
+  phase = 'betting';
+  holeHidden = true;
+  player = []; dealer = [];
+  renderHands();
+  showScores(false);
+  $('betAmt').textContent = bet;
+  setPanels('betting');
+  showMsg('Place Your Bet', '选择筹码下注 · 点击发牌');
+}
+function deal() {
+  if (phase !== 'betting' || bet <= 0 || bet > bank) return;
+  bank -= bet;
+  lastBet = bet;
+  updateHUD();
+  shuffle();
+  if (pendingRig && pendingRig.length) { deck = pendingRig; pendingRig = null; }
+  phase = 'dealing';
+  setPanels('none');
+  showMsg('Dealing…', '');
+  holeHidden = true;
+  player = []; dealer = [];
+  renderHands();
+  const seq = [() => player.push(draw()), () => dealer.push(draw()), () => player.push(draw()), () => dealer.push(draw())];
+  (async () => {
+    for (const step of seq) {
+      await sleep(210);
+      step();
+      swish();
+      animFrom.player = player.length - 1;
+      animFrom.dealer = dealer.length - 1;
+      renderHands();
+      showScores(true);
+    }
+    await sleep(250);
+    const pb = isBJ(player), db = isBJ(dealer);
+    if (pb || db) {
+      holeHidden = false;
+      renderHands();
+      await sleep(400);
+      settle(pb, db);
+      return;
+    }
+    phase = 'player';
+    setPanels('player');
+    showMsg('Your Move', `当前 ${handValue(player).sum} 点 · H 要牌 / S 停牌`);
+  })();
+}
+async function hit() {
+  if (phase !== 'player') return;
+  player.push(draw());
+  swish();
+  animFrom.player = player.length - 1;
+  renderHands();
+  showScores(true);
+  const v = handValue(player);
+  if (v.sum > 21) {
+    await sleep(350);
+    holeHidden = false;
+    renderHands();
+    await sleep(400);
+    settle(false, false, true);
+  } else if (v.sum === 21) {
+    await sleep(200);
+    stand();
+  } else {
+    $('btnDouble').disabled = !(player.length === 2 && bank >= bet);
+    showMsg('Your Move', `当前 ${v.sum}${v.soft ? ' (soft)' : ''} 点`);
+  }
+}
+async function stand() {
+  if (phase !== 'player') return;
+  phase = 'dealer';
+  setPanels('none');
+  holeHidden = false;
+  renderHands();
+  swish();
+  await sleep(500);
+  // S17：庄家 <17 补牌；软 17 停
+  while (true) {
+    const dv = handValue(dealer);
+    if (dv.sum < 17) {
+      dealer.push(draw());
+      swish();
+      animFrom.dealer = dealer.length - 1;
+      renderHands();
+      showScores(false);
+      await sleep(520);
+    } else break;
+  }
+  await sleep(300);
+  settle(false, false, false);
+}
+async function double() {
+  if (phase !== 'player' || player.length !== 2 || bank < bet) return;
+  bank -= bet;
+  bet *= 2;
+  updateHUD();
+  $('betAmt').textContent = bet;
+  clink();
+  player.push(draw());
+  swish();
+  animFrom.player = player.length - 1;
+  renderHands();
+  showScores(true);
+  await sleep(450);
+  const v = handValue(player);
+  if (v.sum > 21) {
+    holeHidden = false;
+    renderHands();
+    await sleep(400);
+    settle(false, false, true);
+  } else {
+    stand();
+  }
+}
+function settle(playerBJ, dealerBJ, playerBust) {
+  phase = 'settle';
+  setPanels('none');
+  const pv = handValue(player), dv = handValue(dealer);
+  let outcome, payout = 0;
+  const pBJ = isBJ(player), dBJ = isBJ(dealer);
+  if (playerBust) { outcome = ['BUST', '爆牌 · 注金归庄', 'bust']; }
+  else if (pBJ && dBJ) { outcome = ['PUSH', '双方 Blackjack · 退还注金', '']; payout = bet; }
+  else if (pBJ) { outcome = ['BLACKJACK', `3:2 赔付 · 赢 ${Math.floor(bet * 1.5)}`, 'win']; payout = bet + Math.floor(bet * 1.5); }
+  else if (dBJ) { outcome = ['庄家 BLACKJACK', '暗牌天成 · 注金归庄', 'lose']; }
+  else if (playerBust === false && dv.sum > 21) { outcome = ['DEALER BUST', `庄家爆牌 · 赢 ${bet}`, 'win']; payout = bet * 2; }
+  else if (pv.sum > dv.sum) { outcome = ['WIN', `${pv.sum} 比 ${dv.sum} · 赢 ${bet}`, 'win']; payout = bet * 2; }
+  else if (pv.sum < dv.sum) { outcome = ['LOSE', `${pv.sum} 比 ${dv.sum} · 注金归庄`, 'lose']; }
+  else { outcome = ['PUSH', `${pv.sum} 平 · 退还注金`, '']; payout = bet; }
+  bank += payout;
+  stats.rounds++;
+  const won = payout > bet;
+  const push = payout === bet && !playerBust;
+  if (push) stats.p++; else if (won) { stats.w++; stats.streak++; stats.maxStreak = Math.max(stats.maxStreak, stats.streak); }
+  else { stats.l++; stats.streak = 0; }
+  saveJSON(STAT_KEY, stats);
+  updateHUD();
+  const cls = outcome[2] === 'win' ? 'win' : outcome[2] === 'bust' || outcome[2] === 'lose' ? 'bust' : '';
+  showMsg(outcome[0], outcome[1], cls);
+  fanfare(outcome[2] === 'win');
+  bet = 0;
+  setTimeout(() => {
+    if (bank < 25) {
+      $('ovBig').textContent = '重整旗鼓';
+      $('ovSub').innerHTML = `筹码见底 · 已重置 <b>${stats.resets + 1}</b> 次<br>历史最高连胜 <b>${stats.maxStreak}</b>`;
+      $('overlayEl').classList.add('show');
+    } else {
+      // 保留牌面与结算文案，直接回到下注态
+      phase = 'betting';
+      setPanels('betting');
+      bet = Math.min(Math.floor(lastBet / 25) * 25, bank);
+      if (bet < 25) bet = 0;
+      $('betAmt').textContent = bet;
+      if (bet) $('msgSub').textContent = `本金 ${bank} · 沿用注金 ${bet}，可调整后发牌`;
+    }
+  }, 1400);
+}
+
+/* ---------- 破产重置 ---------- */
+$('btnReset').addEventListener('click', () => {
+  stats.resets++;
+  bank = 1000; bet = 0;
+  saveJSON(STAT_KEY, stats);
+  updateHUD();
+  $('overlayEl').classList.remove('show');
+  startBet();
+  showMsg('Place Your Bet', '新本金 1000 · 好运常在');
+});
+
+/* ---------- 下注 ---------- */
+$('chipRow').innerHTML = CHIPS.map(v => `<button class="chip-btn" data-v="${v}"><span class="cv">${v}</span></button>`).join('');
+$('chipRow').addEventListener('click', e => {
+  const b = e.target.closest('.chip-btn'); if (!b) return;
+  if (phase !== 'betting') return;
+  const v = +b.dataset.v;
+  if (bet + v <= bank) { bet += v; clink(); $('betAmt').textContent = bet; }
+});
+$('btnClearBet').addEventListener('click', () => { if (phase === 'betting') { bet = 0; $('betAmt').textContent = 0; } });
+$('btnRepeat').addEventListener('click', () => {
+  if (phase !== 'betting') return;
+  const v = Math.min(lastBet, bank);
+  if (v >= 25) { bet = Math.floor(v / 25) * 25; $('betAmt').textContent = bet; clink(); }
+});
+
+/* ---------- 操作 ---------- */
+$('btnDeal').addEventListener('click', deal);
+$('btnHit').addEventListener('click', hit);
+$('btnStand').addEventListener('click', stand);
+$('btnDouble').addEventListener('click', double);
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === 'h') hit();
+  else if (k === 's') stand();
+  else if (k === 'd') double();
+});
+
+/* ---------- 开关 ---------- */
+$('btnSound').addEventListener('click', () => {
+  soundOn = !soundOn;
+  $('btnSound').classList.toggle('on', soundOn);
+  pref.sound = soundOn; saveJSON(PREF_KEY, pref);
+  if (soundOn) clink();
+});
+$('btnTheme').addEventListener('click', () => {
+  pref.theme = pref.theme === 'dark' ? 'light' : 'dark';
+  saveJSON(PREF_KEY, pref);
+  applyTheme();
+});
+function applyTheme() {
+  document.documentElement.dataset.theme = pref.theme;
+  $('btnTheme').textContent = pref.theme === 'dark' ? '日场' : '夜场';
+}
+
+/* ---------- 渲染辅助 ---------- */
+function renderHands() {
+  renderHand($('dealerCards'), dealer, holeHidden && phase !== 'settle', animFrom.dealer);
+  renderHand($('playerCards'), player, false, animFrom.player);
+  animFrom.player = -1; animFrom.dealer = -1;
+}
+
+/* ---------- 启动 ---------- */
+applyTheme();
+$('btnSound').classList.toggle('on', soundOn);
+updateHUD();
+startBet();
+</script>
+</body>
+</html>
