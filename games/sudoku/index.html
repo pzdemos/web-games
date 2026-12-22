@@ -374,9 +374,11 @@ function conflictsSet() {
   if (!checkOn) return new Set();
   const bad = new Set();
   for (let i = 0; i < N; i++) {
-    if (!user[i]) continue;
+    const v = user[i] || puzzle[i];
+    if (!v) continue;
     for (const p of PEERS[i]) {
-      if (user[p] === user[i]) { bad.add(i); bad.add(p); }
+      const pv = user[p] || puzzle[p];
+      if (pv && pv === v) { bad.add(i); bad.add(p); }
     }
   }
   return bad;
