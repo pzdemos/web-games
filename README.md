@@ -7,6 +7,7 @@
 | 游戏 | 包名 | 在线访问 | 构建产物 |
 |------|------|---------|---------|
 | 数独早报 | —（单文件+manifest+sw，手动 cp 部署） | https://sudoku.haoaiganfan.top | `/var/www/sudoku` |
+| 黑板数独 CHALKBOARD | —（单文件） | https://chalk-sudoku.haoaiganfan.top | `/var/www/chalksudoku` |
 | 棱镜 PRISM 三消 | —（单文件） | https://prism.haoaiganfan.top | `/var/www/prism` |
 | 星际弹珠 ASTRO PINBALL | —（单文件） | https://pinball.haoaiganfan.top | `/var/www/pinball` |
 | 电报房·打字竞速 | —（单文件） | https://type.haoaiganfan.top | `/var/www/type` |
@@ -23,6 +24,7 @@
 
 ## 非工程化成员
 
+- **`games/chalksudoku/`** — 黑板数独：黑板粉笔风数独（生成唯一解/铅笔笔记/每日种子挑战），单文件，部署 `/var/www/chalksudoku`
 - **`games/prism/`** — 棱镜 PRISM 三消：经典 match-3（条纹/棱镜特殊件/连锁倍率/洗牌），单文件游戏本体，部署 `/var/www/prism`
 - **`games/pinball/`** — 星际弹珠：自研 2D 弹珠物理（面法线碰撞/胶囊挡板/闸门通道），单文件游戏本体，部署 `/var/www/pinball`
 - **`games/typing/`** — 电报房·打字竞速：`index.html` 单文件游戏本体（中英双语时间制竞速/速度曲线/本地战绩，部署 `/var/www/type`）
