@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>黑板数独 CHALKBOARD SUDOKU</title>
+<meta name="description" content="教室黑板上的粉笔数独：四档难度、铅笔笔记、冲突粉笔红标、每日挑战。唯一解保证，全部本地生成。">
+<link rel="stylesheet" href="https://libs.haoaiganfan.top/fonts/fonts.css">
+<style>
+:root {
+  --ui: -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei', sans-serif;
+  --mono: 'IBM Plex Mono', 'SF Mono', 'Menlo', monospace;
+  --wall: #33413a;
+  --wall-deep: #2b3731;
+  --frame: #8a6a48;
+  --frame-deep: #6e5538;
+  --board: #2f4a40;
+  --board-deep: #283f36;
+  --chalk: #f2f0e6;
+  --chalk-dim: rgba(242, 240, 230, .55);
+  --chalk-faint: rgba(242, 240, 230, .28);
+  --ink: #ece7da;
+  --ink-dim: #b6ad99;
+  --ink-faint: #847c6a;
+  --panel: #3d4a42;
+  --line: rgba(242, 240, 230, .14);
+  --accent: #e8d49a;
+  --red: #e58c7c;
+}
+[data-theme="light"] {
+  --wall: #4a5a50;
+  --wall-deep: #3e4d43;
+  --panel: #46564b;
+  --line: rgba(242, 240, 230, .2);
+  --ink: #f0ebdd;
+  --ink-dim: #c3bbA6;
+  --shadow: 0 14px 40px -18px rgba(0,0,0,.5);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  background: var(--wall);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.05), transparent 55%),
+    radial-gradient(ellipse at 50% 120%, rgba(0,0,0,.25), transparent 60%);
+  color: var(--ink); font-family: var(--ui); -webkit-font-smoothing: antialiased;
+  overflow-x: hidden; transition: background .4s;
+}
+::selection { background: rgba(232, 212, 154, .25); }
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px dashed var(--accent); outline-offset: 2px; }
+
+.wrap { max-width: 620px; margin: 0 auto; padding: 20px 16px 46px; }
+
+/* ---------- 木质讲台框 + 黑板 ---------- */
+.frame {
+  border: 12px solid transparent; border-radius: 12px; position: relative;
+  border-image: linear-gradient(160deg, var(--frame), var(--frame-deep) 55%, var(--frame)) 1;
+  background: var(--board);
+  background-image:
+    radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.045), transparent 50%),
+    radial-gradient(ellipse at 75% 80%, rgba(255,255,255,.03), transparent 45%),
+    repeating-linear-gradient(38deg, transparent 0 9px, rgba(255,255,255,.008) 9px 10px);
+  box-shadow: 0 18px 50px -16px rgba(0, 0, 0, .6), inset 0 0 60px rgba(0, 0, 0, .35);
+  padding: 14px 16px 16px;
+}
+/* 粉笔槽 */
+.frame::after {
+  content: ''; position: absolute; left: 18px; right: 18px; bottom: -26px; height: 10px;
+  background: linear-gradient(180deg, var(--frame), var(--frame-deep));
+  border-radius: 3px; box-shadow: 0 4px 10px rgba(0,0,0,.45);
+}
+.header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 6px 12px; flex-wrap: wrap; }
+.title { font-family: var(--mono); font-weight: 700; letter-spacing: 3px; font-size: 16px; color: var(--chalk);
+  text-shadow: 0 0 3px rgba(242,240,230,.35); }
+.title small { display: block; font-size: 10px; letter-spacing: 5px; color: var(--chalk-dim); margin-top: 3px; font-weight: 500; }
+.head-tools { display: flex; gap: 7px; flex-wrap: wrap; }
+.chalk-btn {
+  border: 1.5px dashed var(--chalk-dim); border-radius: 7px; padding: 6px 12px;
+  font-family: var(--mono); font-size: 11.5px; letter-spacing: 1px; color: var(--chalk-dim);
+  transition: all .18s;
+}
+.chalk-btn:hover { color: var(--chalk); border-color: var(--chalk); }
+.chalk-btn.on { color: var(--accent); border-color: var(--accent); border-style: solid; }
+.chip-row { display: flex; gap: 7px; padding: 0 6px 12px; flex-wrap: wrap; align-items: center; }
+.chip { border: 1.5px dashed var(--chalk-faint); border-radius: 7px; padding: 5px 11px;
+  font-size: 12px; letter-spacing: 1px; color: var(--chalk-dim); transition: all .18s; font-family: var(--mono); }
+.chip.on { color: var(--accent); border-color: var(--accent); border-style: solid; }
+.chip.daily { border-style: solid; border-color: var(--chalk-dim); }
+.chip.daily.on { border-color: var(--accent); }
+
+/* ---------- 棋盘 ---------- */
+.board-wrap { position: relative; }
+table.sudoku { border-collapse: collapse; width: 100%; table-layout: fixed; }
+table.sudoku td { position: relative; border: 1px solid var(--line); text-align: center; vertical-align: middle;
+  aspect-ratio: 1; cursor: pointer; transition: background .15s; }
+table.sudoku td:nth-child(3n+1) { border-left-width: 2.5px; border-left-color: rgba(242,240,230,.4); }
+table.sudoku tr:first-child td { border-top-width: 2.5px; border-top-color: rgba(242,240,230,.4); }
+table.sudoku tr:nth-child(3n+1) td { border-top-width: 2.5px; border-top-color: rgba(242,240,230,.4); }
+table.sudoku td:last-child { border-right-width: 2.5px; border-right-color: rgba(242,240,230,.4); }
+table.sudoku tr:last-child td { border-bottom-width: 2.5px; border-bottom-color: rgba(242,240,230,.4); }
+td.sel { background: rgba(232, 212, 154, .14); }
+td.peer { background: rgba(255, 255, 255, .05); }
+td.same-num { background: rgba(232, 212, 154, .09); }
+td.conflict .val { color: var(--red); }
+td.hinted { animation: hintflash 1.2s ease; }
+@keyframes hintflash { 0%, 40% { background: rgba(232, 212, 154, .35); } 100% { background: transparent; } }
+.val {
+  font-family: var(--serif); font-size: clamp(18px, 5.4vw, 30px); font-weight: 600; color: var(--chalk);
+  text-shadow: 0 0 2px rgba(242,240,230,.45), 1px 1px 0 rgba(0,0,0,.25);
+  display: inline-block; transform: rotate(var(--tilt, 0deg)); user-select: none; line-height: 1;
+}
+td.given .val { font-weight: 700; text-shadow: 0 0 3px rgba(242,240,230,.55), 1px 1px 0 rgba(0,0,0,.3); }
+td:not(.given) .val { color: #cfe3d9; }
+td.conflict:not(.given) .val { color: var(--red); text-shadow: 0 0 2px rgba(229,140,124,.5); }
+td.same-num .val { color: var(--accent); }
+.notes { display: grid; grid-template-columns: repeat(3, 1fr); position: absolute; inset: 2px; pointer-events: none; }
+.notes i { font-style: normal; font-family: var(--mono); font-size: clamp(7px, 2vw, 10px); color: var(--chalk-dim);
+  display: grid; place-items: center; line-height: 1; }
+.td-inner { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
+
+/* ---------- 数字键盘 ---------- */
+.numpad { margin-top: 14px; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)) auto; gap: 7px; }
+.num-btn {
+  aspect-ratio: 1; border: 1.5px dashed var(--chalk-dim); border-radius: 9px;
+  display: grid; place-items: center; font-family: var(--serif); font-size: clamp(16px, 4.6vw, 24px);
+  color: var(--chalk); text-shadow: 0 0 2px rgba(242,240,230,.4);
+  transition: all .15s; position: relative;
+}
+.num-btn:hover { border-color: var(--chalk); }
+.num-btn:active { transform: scale(.93); }
+.num-btn .count { position: absolute; top: 2px; right: 4px; font-family: var(--mono); font-size: 9px; color: var(--chalk-faint); }
+.num-btn.done { opacity: .32; border-style: solid; }
+.erase-btn { aspect-ratio: 1; border: 1.5px dashed var(--chalk-dim); border-radius: 9px; display: grid; place-items: center;
+  color: var(--chalk-dim); transition: all .15s; }
+.erase-btn:hover { color: var(--chalk); border-color: var(--chalk); }
+.erase-btn svg { width: 40%; height: 40%; }
+
+/* ---------- 工具行 ---------- */
+.tool-row { margin-top: 12px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.tool {
+  border: 1.5px dashed var(--chalk-dim); border-radius: 9px; padding: 9px 4px;
+  font-size: 12px; letter-spacing: 1px; color: var(--chalk-dim); text-align: center; transition: all .15s;
+}
+.tool:hover { color: var(--chalk); border-color: var(--chalk); }
+.tool.on { color: var(--accent); border-color: var(--accent); border-style: solid; }
+.tool .t-label { font-family: var(--ui); }
+.tool .t-sub { display: block; font-family: var(--mono); font-size: 9.5px; margin-top: 2px; color: var(--ink-faint); }
+.tool.on .t-sub { color: var(--accent); opacity: .8; }
+
+/* ---------- 状态行 ---------- */
+.status-row { margin-top: 12px; display: flex; justify-content: space-between; align-items: center;
+  padding: 0 4px; font-family: var(--mono); font-size: 12px; color: var(--chalk-dim); letter-spacing: 1px; flex-wrap: wrap; gap: 8px; }
+.status-row b { color: var(--chalk); font-weight: 600; }
+
+/* ---------- 遮罩 ---------- */
+.overlay { position: absolute; inset: 0; display: none; place-items: center; z-index: 12;
+  background: rgba(20, 30, 26, .78); backdrop-filter: blur(3px); border-radius: 4px; }
+.overlay.show { display: grid; }
+.done-card { text-align: center; padding: 16px; }
+.done-card .big { font-family: var(--serif); font-size: clamp(30px, 8vw, 46px); font-weight: 900;
+  color: var(--chalk); letter-spacing: 10px; text-shadow: 0 0 6px rgba(242,240,230,.4), 2px 2px 0 rgba(0,0,0,.3); }
+.done-card .stats { margin-top: 12px; font-family: var(--mono); font-size: 13px; color: var(--chalk-dim);
+  letter-spacing: 2px; line-height: 2; }
+.done-card .stats b { color: var(--accent); }
+.btn-chalk { margin-top: 16px; border: 2px solid var(--chalk); border-radius: 10px; padding: 10px 28px;
+  font-family: var(--mono); font-size: 14px; font-weight: 700; letter-spacing: 3px; color: var(--chalk);
+  transition: all .15s; text-shadow: 0 0 2px rgba(242,240,230,.4); }
+.btn-chalk:hover { background: rgba(255,255,255,.08); }
+.btn-chalk:active { transform: translateY(2px); }
+.chalk-dust { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.chalk-dust i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: rgba(255,255,255,.75);
+  top: -8px; animation: dustfall linear forwards; }
+@keyframes dustfall { to { transform: translateY(110%) rotate(320deg); opacity: 0; } }
+
+/* ---------- 说明 ---------- */
+.keys { margin-top: 16px; text-align: center; font-size: 11px; color: var(--ink-faint); letter-spacing: .5px; line-height: 2; }
+.keys kbd { font-family: var(--mono); border: 1px solid var(--ink-faint); border-bottom-width: 2px;
+  border-radius: 4px; padding: 0 5px; font-size: 10px; color: var(--ink-dim); }
+footer { margin-top: 24px; text-align: center; font-size: 11px; letter-spacing: 2px; color: var(--ink-faint); }
+footer a { color: var(--ink-dim); text-decoration: none; border-bottom: 1px solid var(--ink-faint); }
+footer a:hover { color: var(--accent); border-color: var(--accent); }
+
+@media (max-width: 480px) {
+  .wrap { padding: 12px 10px 36px; }
+  .frame { border-width: 9px; padding: 10px 10px 12px; }
+  .numpad { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .num-btn { font-size: 17px; aspect-ratio: 1.2; }
+  .tool-row { gap: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="frame">
+    <div class="header">
+      <div class="title">CHALKBOARD SUDOKU<small>黑板数独 · 粉笔谜题</small></div>
+      <div class="head-tools">
+        <button class="chalk-btn" id="btnDaily">每日一题</button>
+        <button class="chalk-btn" id="btnTheme">教室灯</button>
+      </div>
+    </div>
+    <div class="chip-row" id="diffRow">
+      <button class="chip on" data-d="easy">入门</button>
+      <button class="chip" data-d="medium">进阶</button>
+      <button class="chip" data-d="hard">挑战</button>
+      <button class="chip" data-d="expert">专家</button>
+    </div>
+
+    <div class="board-wrap">
+      <table class="sudoku" id="boardEl" aria-label="数独棋盘"></table>
+      <div class="chalk-dust" id="dustEl"></div>
+      <div class="overlay" id="overlayEl">
+        <div class="done-card">
+          <div class="big">解 出</div>
+          <div class="stats" id="doneStats"></div>
+          <button class="btn-chalk" id="btnAgain">再来一题</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="numpad" id="numpadEl"></div>
+
+    <div class="tool-row">
+      <button class="tool" id="btnNote"><span class="t-label">笔记</span><span class="t-sub" id="noteSub">OFF</span></button>
+      <button class="tool" id="btnUndo"><span class="t-label">撤销</span></button>
+      <button class="tool" id="btnHint"><span class="t-label">提示</span><span class="t-sub" id="hintSub">×3</span></button>
+      <button class="tool on" id="btnCheck"><span class="t-label">查错</span><span class="t-sub">ON</span></button>
+      <button class="tool" id="btnNew"><span class="t-label">新题</span></button>
+    </div>
+
+    <div class="status-row">
+      <span>用时 <b id="uiTime">00:00</b></span>
+      <span>难度 <b id="uiDiff">入门</b></span>
+      <span>空格 <b id="uiEmpty">--</b></span>
+      <span>最佳 <b id="uiBest">--:--</b></span>
+    </div>
+  </div>
+
+  <div class="keys">
+    <kbd>←→↑↓</kbd> 选格 · <kbd>1</kbd>–<kbd>9</kbd> 填数 · <kbd>⌫</kbd> 擦除 · <kbd>N</kbd> 笔记 · <kbd>H</kbd> 提示<br>
+    铅笔笔记不会冲突判定 · 每日一题全网同题，随日期变化
+  </div>
+
+  <footer>黑板数独 · 教室里的粉笔谜题 —— <a href="https://games.haoaiganfan.top" target="_blank" rel="noopener">游戏厅</a> 出品</footer>
+</div>
+
+<script>
+'use strict';
+/* ================================================================
+   黑板数独 —— 生成器（回溯填满 + 唯一解挖洞）/ 四难度 / 每日种子
+================================================================ */
+const $ = id => document.getElementById(id);
+const N = 81;
+const DIFFS = { easy: {keep: 42, name: '入门'}, medium: {keep: 34, name: '进阶'}, hard: {keep: 29, name: '挑战'}, expert: {keep: 25, name: '专家'} };
+const HINTS_MAX = 3;
+const PREF_KEY = 'sudoku.pref', STAT_KEY = 'sudoku.stats';
+
+/* ---------- PRNG（每日挑战种子） ---------- */
+let rng = Math.random;
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------- 数独核心 ---------- */
+function neighborsOf(i) {
+  const r = i / 9 | 0, c = i % 9, out = [];
+  for (let k = 0; k < 9; k++) { out.push(r * 9 + k); out.push(k * 9 + c); }
+  const br = (r / 3 | 0) * 3, bc = (c / 3 | 0) * 3;
+  for (let rr = br; rr < br + 3; rr++) for (let cc = bc; cc < bc + 3; cc++) out.push(rr * 9 + cc);
+  return [...new Set(out)].filter(x => x !== i);
+}
+const PEERS = Array.from({length: N}, (_, i) => neighborsOf(i));
+
+function solveFill(grid, rngFn) {
+  // 回溯填满（返回 true）
+  const idx = grid.findIndex(v => v === 0);
+  if (idx < 0) return true;
+  const nums = [1,2,3,4,5,6,7,8,9];
+  for (let i = nums.length - 1; i > 0; i--) { const j = (rngFn() * (i+1)) | 0; [nums[i], nums[j]] = [nums[j], nums[i]]; }
+  for (const n of nums) {
+    let ok = true;
+    for (const p of PEERS[idx]) if (grid[p] === n) { ok = false; break; }
+    if (!ok) continue;
+    grid[idx] = n;
+    if (solveFill(grid, rngFn)) return true;
+    grid[idx] = 0;
+  }
+  return false;
+}
+function countSolutions(grid, limit) {
+  let count = 0;
+  function bt() {
+    const idx = grid.findIndex(v => v === 0);
+    if (idx < 0) { count++; return; }
+    for (let n = 1; n <= 9 && count < limit; n++) {
+      let ok = true;
+      for (const p of PEERS[idx]) if (grid[p] === n) { ok = false; break; }
+      if (!ok) continue;
+      grid[idx] = n;
+      bt();
+      grid[idx] = 0;
+    }
+  }
+  bt();
+  return count;
+}
+function generatePuzzle(keep, rngFn) {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const full = new Array(N).fill(0);
+    solveFill(full, rngFn);
+    const solution = full.slice();
+    const puzzle = full.slice();
+    const order = Array.from({length: N}, (_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = (rngFn() * (i+1)) | 0; [order[i], order[j]] = [order[j], order[i]]; }
+    let removed = 0;
+    for (const idx of order) {
+      if (N - removed <= keep) break;
+      const saved = puzzle[idx];
+      puzzle[idx] = 0;
+      const c = countSolutions(puzzle.slice(), 2);
+      if (c === 1) removed++;
+      else puzzle[idx] = saved;
+    }
+    if (N - removed <= keep + 3) return { puzzle, solution };
+  }
+  // 兜底（理论上不会到）
+  const full = new Array(N).fill(0);
+  solveFill(full, rngFn);
+  return { puzzle: full, solution: full.slice() };
+}
+
+/* ---------- 游戏状态 ---------- */
+let puzzle = new Array(N).fill(0), solution = new Array(N).fill(0);
+let user = new Array(N).fill(0), given = new Array(N).fill(false);
+let notes = Array.from({length: N}, () => new Set());
+let noteMode = false, checkOn = true, hintsLeft = HINTS_MAX;
+let diffKey = 'easy', dailyMode = false, dailyDate = '';
+let sel = -1;
+let undoStack = [];
+let startTs = 0, timerInt = null, elapsed = 0;
+let finished = false;
+let tilts = new Array(N).fill(0);
+let stats = loadJSON(STAT_KEY, {});
+let pref = loadJSON(PREF_KEY, { theme: 'dark', diff: 'easy', check: true });
+
+function loadJSON(k, fb) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; } catch { return fb; } }
+function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+
+/* ---------- 构建与渲染 ---------- */
+const boardEl = $('boardEl');
+function buildBoardDOM() {
+  boardEl.innerHTML = '';
+  for (let r = 0; r < 9; r++) {
+    const tr = document.createElement('tr');
+    for (let c = 0; c < 9; c++) {
+      const td = document.createElement('td');
+      td.dataset.i = r * 9 + c;
+      td.innerHTML = '<div class="td-inner"><span class="val"></span><div class="notes"></div></div>';
+      tr.appendChild(td);
+    }
+    boardEl.appendChild(tr);
+  }
+}
+function conflictsSet() {
+  if (!checkOn) return new Set();
+  const bad = new Set();
+  for (let i = 0; i < N; i++) {
+    const v = user[i] || puzzle[i];
+    if (!v) continue;
+    for (const p of PEERS[i]) {
+      const pv = user[p] || puzzle[p];
+      if (pv && pv === v) { bad.add(i); bad.add(p); }
+    }
+  }
+  return bad;
+}
+function render() {
+  const conflicts = conflictsSet();
+  const selVal = sel >= 0 ? (user[sel] || puzzle[sel]) : 0;
+  const tds = boardEl.querySelectorAll('td');
+  tds.forEach((td, i) => {
+    const valEl = td.querySelector('.val'), notesEl = td.querySelector('.notes');
+    td.classList.toggle('given', given[i]);
+    td.classList.toggle('sel', i === sel);
+    const isPeer = sel >= 0 && PEERS[sel].includes(i) && i !== sel;
+    td.classList.toggle('peer', isPeer && !conflicts.has(i));
+    const num = user[i] || puzzle[i];
+    td.classList.toggle('same-num', !!selVal && num === selVal && i !== sel && !conflicts.has(i));
+    td.classList.toggle('conflict', conflicts.has(i));
+    valEl.textContent = num || '';
+    valEl.style.setProperty('--tilt', given[i] ? (tilts[i] * .5) + 'deg' : tilts[i] + 'deg');
+    const ns = notes[i];
+    let html = '';
+    if (!user[i] && !puzzle[i]) {
+      for (let n = 1; n <= 9; n++) html += '<i>' + (ns.has(n) ? n : '') + '</i>';
+    } else html = '';
+    notesEl.innerHTML = html;
+  });
+  const empty = user.reduce((a, v, i) => a + (!v && !puzzle[i] ? 1 : 0), 0);
+  $('uiEmpty').textContent = empty;
+}
+function renderNumpad() {
+  const counts = new Array(10).fill(0);
+  for (let i = 0; i < N; i++) { const n = user[i] || puzzle[i]; if (n) counts[n]++; }
+  const pad = $('numpadEl');
+  pad.innerHTML = '';
+  for (let n = 1; n <= 9; n++) {
+    const b = document.createElement('button');
+    b.className = 'num-btn' + (counts[n] >= 9 ? ' done' : '');
+    b.dataset.n = n;
+    b.innerHTML = n + '<span class="count">' + (9 - Math.min(counts[n], 9)) + '</span>';
+    b.addEventListener('click', () => inputNum(n));
+    pad.appendChild(b);
+  }
+  const e = document.createElement('button');
+  e.className = 'erase-btn'; e.title = '擦除';
+  e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H8L3 15a1.5 1.5 0 0 1 0-2.1l9.9-9.9a1.5 1.5 0 0 1 2.1 0l5 5a1.5 1.5 0 0 1 0 2.1L13 17"/></svg>';
+  e.addEventListener('click', () => inputNum(0));
+  pad.appendChild(e);
+}
+
+/* ---------- 输入 ---------- */
+function pushUndo() {
+  undoStack.push({ user: user.slice(), notes: notes.map(s => new Set(s)), hints: hintsLeft });
+  if (undoStack.length > 200) undoStack.shift();
+}
+function inputNum(n) {
+  if (finished || sel < 0 || given[sel]) return;
+  pushUndo();
+  if (n === 0) {
+    user[sel] = 0; notes[sel].clear();
+  } else if (noteMode) {
+    user[sel] = 0;
+    notes[sel].has(n) ? notes[sel].delete(n) : notes[sel].add(n);
+  } else {
+    user[sel] = n;
+    notes[sel].clear();
+    // 自动清同数字笔记
+    for (const p of PEERS[sel]) notes[p].delete(n);
+  }
+  sfxChalk(n > 0);
+  render(); renderNumpad();
+  checkDone();
+}
+boardEl.addEventListener('click', e => {
+  const td = e.target.closest('td'); if (!td) return;
+  sel = +td.dataset.i;
+  render();
+});
+$('numpadEl');
+
+/* ---------- 撤销/提示/开关 ---------- */
+$('btnUndo').addEventListener('click', () => {
+  const u = undoStack.pop();
+  if (!u) return;
+  user = u.user; notes = u.notes; hintsLeft = u.hints;
+  $('hintSub').textContent = '×' + hintsLeft;
+  render(); renderNumpad();
+});
+$('btnNote').addEventListener('click', () => {
+  noteMode = !noteMode;
+  $('btnNote').classList.toggle('on', noteMode);
+  $('noteSub').textContent = noteMode ? 'ON' : 'OFF';
+});
+$('btnCheck').addEventListener('click', () => {
+  checkOn = !checkOn;
+  $('btnCheck').classList.toggle('on', checkOn);
+  $('btnCheck').querySelector('.t-sub').textContent = checkOn ? 'ON' : 'OFF';
+  pref.check = checkOn; saveJSON(PREF_KEY, pref);
+  render();
+});
+$('btnHint').addEventListener('click', () => {
+  if (finished || hintsLeft <= 0) return;
+  const empties = [];
+  for (let i = 0; i < N; i++) if (!user[i] && !puzzle[i] && user[i] !== solution[i]) empties.push(i);
+  for (let i = 0; i < N; i++) if (user[i] && user[i] !== solution[i]) empties.push(i);
+  if (!empties.length) return;
+  const idx = empties[Math.floor(Math.random() * empties.length)];
+  pushUndo();
+  hintsLeft--;
+  $('hintSub').textContent = '×' + hintsLeft;
+  user[idx] = solution[idx];
+  notes[idx].clear();
+  sel = idx;
+  const td = boardEl.querySelector(`td[data-i="${idx}"]`);
+  td.classList.remove('hinted'); void td.offsetWidth; td.classList.add('hinted');
+  sfxHint();
+  render(); renderNumpad();
+  checkDone();
+});
+
+/* ---------- 计时 ---------- */
+function fmt(sec) {
+  const m = sec / 60 | 0, s = sec % 60;
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+function startTimer() {
+  clearInterval(timerInt);
+  elapsed = 0;
+  startTs = Date.now();
+  $('uiTime').textContent = '00:00';
+  timerInt = setInterval(() => {
+    if (finished) return;
+    elapsed = (Date.now() - startTs) / 1000 | 0;
+    $('uiTime').textContent = fmt(elapsed);
+  }, 1000);
+}
+
+/* ---------- 完成 ---------- */
+function checkDone() {
+  for (let i = 0; i < N; i++) if ((user[i] || puzzle[i]) !== solution[i]) return;
+  finished = true;
+  clearInterval(timerInt);
+  elapsed = (Date.now() - startTs) / 1000 | 0;
+  const key = diffKey + (dailyMode ? '.daily' : '');
+  const st = stats[key] || { best: 0, wins: 0 };
+  st.wins = (st.wins || 0) + 1;
+  const isBest = !st.best || elapsed < st.best;
+  if (isBest) st.best = elapsed | 0;
+  stats[key] = st;
+  saveJSON(STAT_KEY, stats);
+  renderStats();
+  if (dailyMode) {
+    saveJSON('sudoku.daily.done.' + dailyDate, { time: elapsed | 0 });
+  }
+  $('doneStats').innerHTML = `难度 <b>${DIFFS[diffKey].name}${dailyMode ? ' · 每日' : ''}</b>　用时 <b>${fmt(elapsed)}</b>${isBest ? ' · <b>新纪录</b>' : ''}`;
+  $('overlayEl').classList.add('show');
+  dustBurst();
+  sfxDone();
+}
+function dustBurst() {
+  const dust = $('dustEl');
+  dust.innerHTML = '';
+  for (let i = 0; i < 42; i++) {
+    const p = document.createElement('i');
+    p.style.left = Math.random() * 100 + '%';
+    p.style.animationDuration = (2 + Math.random() * 2.5) + 's';
+    p.style.animationDelay = Math.random() * .8 + 's';
+    const s = 2 + Math.random() * 4;
+    p.style.width = p.style.height = s + 'px';
+    dust.appendChild(p);
+  }
+}
+
+/* ---------- 新局 ---------- */
+function newGame(daily) {
+  finished = false;
+  sel = -1; undoStack = []; hintsLeft = HINTS_MAX;
+  $('hintSub').textContent = '×' + HINTS_MAX;
+  $('overlayEl').classList.remove('show');
+  notes = Array.from({length: N}, () => new Set());
+  dailyMode = !!daily;
+  if (daily) {
+    const d = new Date();
+    dailyDate = d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
+    rng = mulberry32(d.getFullYear() * 10000 + (d.getMonth()+1) * 100 + d.getDate());
+    diffKey = 'medium';
+    document.querySelectorAll('#diffRow .chip').forEach(c => c.classList.toggle('on', c.dataset.d === 'medium'));
+    $('btnDaily').classList.add('on');
+    $('btnDaily').textContent = '每日 ✓';
+    const done = loadJSON('sudoku.daily.done.' + dailyDate, null);
+    if (done) {
+      // 今日已解：直接给出完成遮罩式的重玩提示（仍可重玩）
+      $('btnDaily').textContent = '每日 ✓';
+    }
+  } else {
+    rng = Math.random;
+    $('btnDaily').classList.remove('on');
+    $('btnDaily').textContent = '每日一题';
+  }
+  const { puzzle: puz, solution: sol } = generatePuzzle(DIFFS[diffKey].keep, rng);
+  puzzle = puz; solution = sol;
+  user = new Array(N).fill(0);
+  given = puzzle.map(v => v > 0);
+  tilts = Array.from({length: N}, () => (Math.random() * 3 - 1.5));
+  $('uiDiff').textContent = DIFFS[diffKey].name + (dailyMode ? '·每日' : '');
+  renderStats();
+  render(); renderNumpad();
+  startTimer();
+}
+
+/* ---------- 统计 ---------- */
+function renderStats() {
+  const st = stats[diffKey] || {};
+  $('uiBest').textContent = st.best ? fmt(st.best) : '--:--';
+}
+
+/* ---------- 难度/每日/主题 ---------- */
+$('diffRow').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  diffKey = b.dataset.d;
+  document.querySelectorAll('#diffRow .chip').forEach(c => c.classList.toggle('on', c === b));
+  pref.diff = diffKey; saveJSON(PREF_KEY, pref);
+  dailyMode = false;
+  $('btnDaily').classList.remove('on');
+  $('btnDaily').textContent = '每日一题';
+  newGame(false);
+});
+$('btnDaily').addEventListener('click', () => newGame(true));
+$('btnNew').addEventListener('click', () => newGame(dailyMode));
+$('btnAgain').addEventListener('click', () => { $('overlayEl').classList.remove('show'); newGame(dailyMode); });
+$('btnTheme').addEventListener('click', () => {
+  pref.theme = pref.theme === 'dark' ? 'light' : 'dark';
+  saveJSON(PREF_KEY, pref);
+  applyTheme();
+});
+function applyTheme() {
+  document.documentElement.dataset.theme = pref.theme;
+  $('btnTheme').textContent = pref.theme === 'dark' ? '教室灯' : '日光教室';
+}
+
+/* ---------- 音效（Web Audio 粉笔感） ---------- */
+let AC = null, soundOn = true;
+function ac() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; }
+function chalkNoise(dur, freq, gain) {
+  if (!soundOn) return;
+  try {
+    const a = ac(), n = a.sampleRate * dur, buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = a.createBufferSource(); src.buffer = buf;
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = .9;
+    const g = a.createGain(); g.gain.value = gain;
+    src.connect(f).connect(g).connect(a.destination);
+    src.start();
+  } catch {}
+}
+const sfxChalk = ok => chalkNoise(.06, ok ? 2600 : 1200, .12);
+const sfxHint = () => chalkNoise(.12, 3200, .14);
+const sfxDone = () => { chalkNoise(.3, 2000, .16); try { const a = ac(); const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = 880; g.gain.setValueAtTime(.1, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .5); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .5); } catch {} };
+
+/* ---------- 键盘 ---------- */
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = e.key;
+  if (k === 'n' || k === 'N') { $('btnNote').click(); return; }
+  if (k === 'h' || k === 'H') { $('btnHint').click(); return; }
+  if (!started()) return;
+  if (/^[1-9]$/.test(k)) {
+    if (sel >= 0) inputNum(+k);
+    e.preventDefault();
+  } else if (k === 'Backspace' || k === 'Delete' || k === '0') {
+    if (sel >= 0) inputNum(0);
+    e.preventDefault();
+  } else if (k.startsWith('Arrow')) {
+    e.preventDefault();
+    if (sel < 0) { sel = 40; render(); return; }
+    const r = sel / 9 | 0, c = sel % 9;
+    let nr = r, nc = c;
+    if (k === 'ArrowLeft') nc = Math.max(0, c - 1);
+    if (k === 'ArrowRight') nc = Math.min(8, c + 1);
+    if (k === 'ArrowUp') nr = Math.max(0, r - 1);
+    if (k === 'ArrowDown') nr = Math.min(8, r + 1);
+    sel = nr * 9 + nc;
+    render();
+  }
+});
+function started() { return !finished && (puzzle.some(v => v) ); }
+
+/* ---------- 启动 ---------- */
+pref.check = pref.check !== false;
+checkOn = pref.check;
+$('btnCheck').classList.toggle('on', checkOn);
+$('btnCheck').querySelector('.t-sub').textContent = checkOn ? 'ON' : 'OFF';
+diffKey = DIFFS[pref.diff] ? pref.diff : 'easy';
+document.querySelectorAll('#diffRow .chip').forEach(c => c.classList.toggle('on', c.dataset.d === diffKey));
+applyTheme();
+buildBoardDOM();
+renderStats();
+newGame(false);
+</script>
+</body>
+</html>
