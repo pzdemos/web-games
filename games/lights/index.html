@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>LANTERN BOX · 点灯谜盒</title>
+<meta name="description" content="胡桃木机关盒上的点灯谜题：点亮相邻十字翻转，全灭即胜。内置线性代数求解器，可提示最优解。3×3 至 7×7 四种机关。">
+<link rel="stylesheet" href="https://libs.haoaiganfan.top/fonts/fonts.css">
+<style>
+:root {
+  --mono: 'IBM Plex Mono', 'SF Mono', 'Menlo', monospace;
+  --serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', serif;
+  --fs-1: clamp(24px, 4.4vw, 34px);
+}
+[data-theme="dark"] {
+  --bg: #201a14;
+  --bg-grad: #171310;
+  --box: #3a2c1e;
+  --box-deep: #2c2115;
+  --line: #54422c;
+  --line-strong: #7a6242;
+  --ink: #eadfc8;
+  --ink-dim: #a89a7e;
+  --ink-faint: #6e624e;
+  --amber: #ffb454;
+  --amber-deep: #c07b28;
+  --amber-glow: rgba(255, 180, 84, .45);
+  --amber-soft: rgba(255, 180, 84, .1);
+  --off-glass: rgba(255, 235, 200, .06);
+  --shadow: 0 20px 50px -20px rgba(0, 0, 0, .7);
+}
+[data-theme="light"] {
+  --bg: #d9cdb4;
+  --bg-grad: #cfc0a2;
+  --box: #6b5138;
+  --box-deep: #52402c;
+  --line: #3f3020;
+  --line-strong: #2f2418;
+  --ink: #f2e9d4;
+  --ink-dim: #d8cbAf;
+  --ink-faint: #9d8e70;
+  --amber: #ffcf7a;
+  --amber-deep: #d99a35;
+  --amber-glow: rgba(255, 207, 122, .55);
+  --amber-soft: rgba(255, 207, 122, .14);
+  --off-glass: rgba(255, 240, 210, .12);
+  --shadow: 0 20px 50px -22px rgba(60, 45, 25, .55);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  background: radial-gradient(ellipse at 50% 0%, var(--bg), var(--bg-grad) 75%);
+  color: var(--ink); font-family: var(--mono); -webkit-font-smoothing: antialiased;
+  overflow-x: hidden; transition: background .4s;
+}
+::selection { background: var(--amber-soft); }
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+.wrap { max-width: 560px; margin: 0 auto; padding: 20px 16px 46px; position: relative; z-index: 1; }
+
+/* ---------- 木盒 ---------- */
+.box { background: linear-gradient(165deg, var(--box), var(--box-deep));
+  border: 2px solid var(--line); border-radius: 16px; box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
+  padding: 18px 18px 20px; position: relative; }
+.box::before { content: ''; position: absolute; inset: 5px; border: 1px solid var(--line); border-radius: 11px;
+  pointer-events: none; opacity: .7; }
+/* 盒面木纹 */
+.box::after { content: ''; position: absolute; inset: 8px; border-radius: 8px; pointer-events: none;
+  background: repeating-linear-gradient(88deg, rgba(0,0,0,.09) 0 14px, transparent 14px 30px);
+  opacity: .5; }
+
+.header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px 14px;
+  position: relative; z-index: 1; flex-wrap: wrap; }
+.title { display: flex; align-items: center; gap: 12px; }
+.bulb-ico { width: 40px; height: 40px; border-radius: 50%; border: 2.5px solid var(--amber-deep); position: relative;
+  background: radial-gradient(circle at 42% 36%, var(--amber), var(--amber-deep) 70%);
+  box-shadow: 0 0 18px var(--amber-glow); }
+.bulb-ico::after { content: ''; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
+  width: 12px; height: 9px; background: var(--line-strong); border-radius: 2px; }
+.title h1 { font-family: var(--serif); font-size: var(--fs-1); font-weight: 900; letter-spacing: 4px; line-height: 1.1; }
+.title h1 small { display: block; font-size: 11px; letter-spacing: 4px; color: var(--ink-dim);
+  margin-top: 6px; font-family: var(--mono); font-weight: 500; }
+.head-tools { display: flex; gap: 7px; flex-wrap: wrap; }
+.tool-btn { border: 1.5px solid var(--line); border-radius: 7px; padding: 6px 12px; font-size: 11px;
+  letter-spacing: 1px; color: var(--ink-dim); font-family: var(--mono); transition: color .18s, border-color .18s, background .18s; }
+.tool-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+.tool-btn.on { color: var(--amber); border-color: var(--amber-deep); background: var(--amber-soft); }
+
+/* ---------- 难度 ---------- */
+.diff-row { display: flex; gap: 7px; padding: 0 4px 12px; position: relative; z-index: 1; flex-wrap: wrap; align-items: center; }
+.chip { border: 1.5px solid var(--line); border-radius: 7px; padding: 5px 12px; font-size: 11.5px;
+  letter-spacing: 1px; color: var(--ink-dim); font-family: var(--mono); transition: all .15s; }
+.chip.on { color: var(--amber); border-color: var(--amber-deep); background: var(--amber-soft); }
+.chip:hover:not(.on) { color: var(--ink); }
+
+/* ---------- 灯阵 ---------- */
+.lamp-zone { position: relative; z-index: 1; }
+.lamp-grid { display: grid; gap: 8px; justify-content: center; }
+.lamp { width: 100%; aspect-ratio: 1; border-radius: 12px; border: 2px solid var(--line);
+  background: var(--off-glass); cursor: pointer; position: relative;
+  transition: background .18s, box-shadow .18s, border-color .18s; }
+.lamp::after { content: ''; position: absolute; inset: 16%; border-radius: 50%;
+  background: rgba(0, 0, 0, .22); transition: background .18s, box-shadow .18s; }
+.lamp.on { background: radial-gradient(circle at 42% 36%, rgba(255,214,140,.4), var(--amber-soft) 65%);
+  border-color: var(--amber-deep); }
+.lamp.on::after { background: radial-gradient(circle at 40% 34%, #fff3d8, var(--amber) 55%, var(--amber-deep) 95%);
+  box-shadow: 0 0 18px var(--amber-glow), 0 0 40px var(--amber-glow); }
+.lamp.hint-pulse { animation: hintpulse 1s ease 2; }
+@keyframes hintpulse {
+  0%, 100% { box-shadow: none; }
+  50% { box-shadow: 0 0 0 3px var(--amber), 0 0 24px var(--amber-glow); border-color: var(--amber); }
+}
+.lamp-board { position: relative; }
+
+/* ---------- 读数 ---------- */
+.readouts { margin-top: 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  position: relative; z-index: 1; }
+.readouts .cell { background: var(--amber-soft); border: 1px solid var(--line); border-radius: 8px;
+  padding: 6px 8px; text-align: center; }
+.readouts .cell span { display: block; font-size: 9px; letter-spacing: 2px; color: var(--ink-dim); margin-bottom: 2px; }
+.readouts .cell b { font-family: var(--mono); font-size: 14px; color: var(--amber); font-variant-numeric: tabular-nums; }
+.readouts .cell b.plain { color: var(--ink); }
+
+/* ---------- 说明/遮罩 ---------- */
+.keys { margin-top: 14px; text-align: center; font-size: 11px; color: var(--ink-faint); letter-spacing: .5px; line-height: 2; }
+.keys kbd { border: 1px solid var(--ink-faint); border-bottom-width: 2px; border-radius: 4px;
+  padding: 0 5px; font-size: 10px; color: var(--ink-dim); font-family: var(--mono); }
+.overlay { position: absolute; inset: 0; display: none; place-items: center; z-index: 20;
+  background: rgba(20, 14, 8, .78); backdrop-filter: blur(3px); border-radius: 14px; }
+.overlay.show { display: grid; }
+.ov-card { text-align: center; padding: 18px; }
+.ov-card .big { font-family: var(--serif); font-size: clamp(26px, 7vw, 40px); font-weight: 900;
+  letter-spacing: 10px; color: var(--amber); text-shadow: 0 0 18px var(--amber-glow); }
+.ov-card .sub { margin-top: 12px; font-size: 13px; color: var(--ink-dim); line-height: 2; font-family: var(--mono); }
+.ov-card .sub b { color: var(--amber); }
+.btn-amber { margin-top: 16px; border: 2px solid var(--amber); border-radius: 10px; padding: 10px 30px;
+  font-family: var(--mono); font-size: 14px; font-weight: 700; letter-spacing: 3px; color: var(--amber);
+  transition: transform .12s, background .2s; }
+.btn-amber:hover { background: var(--amber-soft); }
+.btn-amber:active { transform: translateY(2px); }
+.dust { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.dust i { position: absolute; width: 5px; height: 5px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,214,140,.9), rgba(255,180,84,.3)); top: -10px;
+  animation: sparkfall linear forwards; }
+@keyframes sparkfall { to { transform: translateY(110vh) rotate(280deg); opacity: 0; } }
+
+footer { margin-top: 22px; text-align: center; font-size: 11px; letter-spacing: 2px; color: var(--ink-faint); }
+footer a { color: var(--ink-dim); text-decoration: none; border-bottom: 1px solid var(--ink-faint); }
+footer a:hover { color: var(--amber); border-color: var(--amber); }
+
+@media (max-width: 420px) {
+  .wrap { padding: 14px 10px 38px; }
+  .box { padding: 12px 12px 14px; }
+  .lamp-grid { gap: 6px; }
+  .readouts { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="box">
+    <div class="header">
+      <div class="title">
+        <div class="bulb-ico"></div>
+        <div>
+          <h1>LANTERN BOX<small>点灯谜盒 · 十字翻转机关</small></h1>
+        </div>
+      </div>
+      <div class="head-tools">
+        <button class="tool-btn" id="btnSound">音效</button>
+        <button class="tool-btn" id="btnTheme">工房日光</button>
+      </div>
+    </div>
+
+    <div class="diff-row" id="sizeRow">
+      <button class="chip on" data-n="5">5×5 经典</button>
+      <button class="chip" data-n="3">3×3 速玩</button>
+      <button class="chip" data-n="7">7×7 考验</button>
+      <button class="chip" data-n="9">9×9 深渊</button>
+    </div>
+
+    <div class="lamp-zone">
+      <div class="lamp-grid" id="gridEl" aria-label="灯阵"></div>
+      <div class="overlay" id="overlayEl">
+        <div class="ov-card">
+          <div class="big">灯 熄</div>
+          <div class="sub" id="ovSub"></div>
+          <button class="btn-amber" id="btnAgain">再拧一发</button>
+        </div>
+      </div>
+      <div class="dust" id="dustEl"></div>
+    </div>
+
+    <div class="readouts">
+      <div class="cell"><span>MOVES 步数</span><b id="uiMoves">0</b></div>
+      <div class="cell"><span>LIT 亮灯</span><b class="plain" id="uiLit">0</b></div>
+      <div class="cell"><span>OPTIMAL 理论最少</span><b class="plain" id="uiOpt">--</b></div>
+      <div class="cell"><span>BEST 本机最少</span><b id="uiBest">--</b></div>
+    </div>
+  </div>
+
+  <div class="keys">
+    点按一格，它与上下左右一起翻转——点亮相邻十字。<br>
+    全部熄灭即解开。<kbd>提示</kbd> 用线性代数算出必点之格 · 想重摆点 <kbd>重拧</kbd>（换新谜面）
+  </div>
+  <footer>LANTERN BOX · 点灯谜盒 —— <a href="https://games.haoaiganfan.top" target="_blank" rel="noopener">游戏厅</a> 出品 · 谜面由可解方向生成，必有解</footer>
+</div>
+
+<script>
+'use strict';
+/* ================================================================
+   LANTERN BOX · Lights Out
+   生成：从全灭反向随机 toggle N 步（必可解）
+   提示：GF(2) 高斯消元求精确解
+================================================================ */
+const $ = id => document.getElementById(id);
+const STAT_KEY = 'lantern.stats', PREF_KEY = 'lantern.pref';
+
+function loadJSON(k, fb) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; } catch { return fb; } }
+function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+
+let nSize = 5;
+let lamps = [];            // 二维 [r][c] boolean
+let moves = 0;
+let solved = false;
+let stats = loadJSON(STAT_KEY, {});
+let pref = loadJSON(PREF_KEY, { theme: 'dark', sound: true });
+let soundOn = pref.sound !== false;
+let bestKey = () => `best${nSize}`;
+
+/* ---------- 模型 ---------- */
+function toggleAt(r, c) {
+  const d = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
+  for (const [dr, dc] of d) {
+    const rr = r + dr, cc = c + dc;
+    if (rr >= 0 && rr < nSize && cc >= 0 && cc < nSize) lamps[rr][cc] = !lamps[rr][cc];
+  }
+}
+function litCount() { let n = 0; for (const row of lamps) for (const v of row) if (v) n++; return n; }
+
+/* GF(2) 高斯消元：求精确解（点亮矩阵可逆时唯一解；不可逆时返回 null） */
+function solveLightsOut() {
+  const n = nSize, total = n * n;
+  // 增广矩阵 [A | b]
+  const mat = [];
+  for (let i = 0; i < total; i++) {
+    const row = new Array(total + 1).fill(0);
+    const r = i / n | 0, c = i % n;
+    row[i] = 1;
+    if (r > 0) row[i - n] = 1;
+    if (r < n - 1) row[i + n] = 1;
+    if (c > 0) row[i - 1] = 1;
+    if (c < n - 1) row[i + 1] = 1;
+    row[total] = lamps[r][c] ? 1 : 0;
+    mat.push(row);
+  }
+  // 消元
+  let row = 0;
+  const pivotCols = [];
+  for (let col = 0; col < total && row < total; col++) {
+    let sel = -1;
+    for (let rr = row; rr < total; rr++) if (mat[rr][col]) { sel = rr; break; }
+    if (sel < 0) continue;
+    [mat[row], mat[sel]] = [mat[sel], mat[row]];
+    for (let rr = 0; rr < total; rr++) {
+      if (rr !== row && mat[rr][col]) {
+        for (let k = col; k <= total; k++) mat[rr][k] ^= mat[row][k];
+      }
+    }
+    pivotCols.push(col);
+    row++;
+  }
+  // 无解判定：存在 0=1 行
+  for (let rr = row; rr < total; rr++) if (mat[rr][total]) return null;
+  // 回代
+  const solution = new Array(total).fill(0);
+  pivotCols.forEach((col, idx) => {
+    solution[col] = mat[idx][total];
+  });
+  return solution;
+}
+
+/* ---------- 生成 ---------- */
+function newPuzzle() {
+  solved = false;
+  moves = 0;
+  lamps = Array.from({length: nSize}, () => new Array(nSize).fill(false));
+  // 反向 toggle：保证可解；次数随尺寸
+  const toggles = Math.max(4, Math.min(nSize * 2, 14));
+  const seen = new Set();
+  for (let i = 0; i < toggles; i++) {
+    let r, c, key;
+    do {
+      r = Math.random() * nSize | 0; c = Math.random() * nSize | 0;
+      key = r * nSize + c;
+    } while (seen.has(key) && seen.size < nSize * nSize);
+    seen.add(key);
+    toggleAt(r, c);
+  }
+  if (litCount() === 0) return newPuzzle();
+  renderGrid(); updateHUD();
+  $('overlayEl').classList.remove('show');
+  const opt = solveLightsOut();
+  $('uiOpt').textContent = opt ? opt.filter(v => v).length + ' 步' : '--';
+}
+
+/* ---------- 渲染 ---------- */
+function renderGrid() {
+  const grid = $('gridEl');
+  grid.style.gridTemplateColumns = `repeat(${nSize}, 1fr)`;
+  grid.innerHTML = '';
+  for (let r = 0; r < nSize; r++) for (let c = 0; c < nSize; c++) {
+    const b = document.createElement('button');
+    b.className = 'lamp' + (lamps[r][c] ? ' on' : '');
+    b.dataset.r = r; b.dataset.c = c;
+    b.setAttribute('aria-label', `灯 ${r + 1},${c + 1} ${lamps[r][c] ? '亮' : '灭'}`);
+    b.addEventListener('click', () => pressLamp(r, c));
+    grid.appendChild(b);
+  }
+}
+function updateHUD() {
+  $('uiMoves').textContent = moves;
+  $('uiLit').textContent = litCount();
+  const st = stats[bestKey()];
+  $('uiBest').textContent = st ? st + ' 步' : '--';
+}
+function pressLamp(r, c) {
+  if (solved) return;
+  toggleAt(r, c);
+  moves++;
+  // 更新该格与邻居的样式（不重建，保留动画）
+  const cells = [[r, c], [r-1, c], [r+1, c], [r, c-1], [r, c+1]];
+  for (const [rr, cc] of cells) {
+    if (rr < 0 || rr >= nSize || cc < 0 || cc >= nSize) continue;
+    const el = $('gridEl').children[rr * nSize + cc];
+    el.classList.toggle('on', lamps[rr][cc]);
+  }
+  updateHUD();
+  sfxClick();
+  const opt = solveLightsOut();
+  if (opt) $('uiOpt').textContent = opt.filter(v => v).length + ' 步';
+  if (litCount() === 0) win();
+}
+function win() {
+  solved = true;
+  const key = bestKey();
+  const prev = stats[key];
+  const isBest = !prev || moves < prev;
+  if (isBest) stats[key] = moves;
+  saveJSON(STAT_KEY, stats);
+  updateHUD();
+  $('ovSub').innerHTML = `${nSize}×${nSize} 机关 · ${moves} 步解开${isBest ? ' · <b>本机新纪录</b>' : ''}<br>理论最少 ${$('uiOpt').textContent}`;
+  $('overlayEl').classList.add('show');
+  dustBurst();
+  sfxWin();
+}
+function dustBurst() {
+  const dust = $('dustEl');
+  dust.innerHTML = '';
+  for (let i = 0; i < 36; i++) {
+    const p = document.createElement('i');
+    p.style.left = Math.random() * 100 + '%';
+    p.style.animationDuration = (1.6 + Math.random() * 2.2) + 's';
+    p.style.animationDelay = Math.random() * .6 + 's';
+    const s = 3 + Math.random() * 4;
+    p.style.width = p.style.height = s + 'px';
+    dust.appendChild(p);
+  }
+}
+
+/* ---------- 提示：解中任一格脉冲 ---------- */
+function showHint() {
+  if (solved) return;
+  const sol = solveLightsOut();
+  if (!sol) { showToast('此局面无解——点「重拧」换新谜面'); return; }
+  // 选解中一格（优先当前局面亮灯数最多贡献的格）
+  let idx = sol.findIndex(v => v);
+  // 随机取解中一格增加变化
+  const idxs = sol.map((v, i) => v ? i : -1).filter(i => i >= 0);
+  if (idxs.length) idx = idxs[Math.floor(Math.random() * idxs.length)];
+  const r = idx / nSize | 0, c = idx % nSize;
+  const el = $('gridEl').children[idx];
+  el.classList.remove('hint-pulse'); void el.offsetWidth;
+  el.classList.add('hint-pulse');
+}
+
+/* ---------- 音效 ---------- */
+let AC = null;
+function ac() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; }
+function clickSnd(on) {
+  if (!soundOn) return;
+  try {
+    const a = ac(), o = a.createOscillator(), g = a.createGain();
+    o.type = 'square'; o.frequency.value = on ? 660 : 320;
+    g.gain.setValueAtTime(.06, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .07);
+    o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .07);
+  } catch {}
+}
+const sfxClick = clickSnd;
+function sfxWin() {
+  if (!soundOn) return;
+  try {
+    const a = ac();
+    [523, 659, 784, 1046].forEach((f, i) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(.09, a.currentTime + i * .13);
+      g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + i * .13 + .35);
+      o.connect(g).connect(a.destination);
+      o.start(a.currentTime + i * .13); o.stop(a.currentTime + i * .13 + .35);
+    });
+  } catch {}
+}
+
+/* ---------- toast ---------- */
+let toastTmr = null;
+function showToast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTmr); toastTmr = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ---------- 控件 ---------- */
+$('sizeRow').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b || b.id === 'btnHint') return;
+  nSize = +b.dataset.n;
+  document.querySelectorAll('#sizeRow .chip').forEach(x => x.classList.toggle('on', x === b));
+  newPuzzle();
+});
+$('btnAgain').addEventListener('click', () => newPuzzle());
+$('btnSound').addEventListener('click', () => {
+  soundOn = !soundOn;
+  $('btnSound').classList.toggle('on', soundOn);
+  pref.sound = soundOn; saveJSON(PREF_KEY, pref);
+  if (soundOn) clickSnd(true);
+});
+$('btnTheme').addEventListener('click', () => {
+  pref.theme = pref.theme === 'dark' ? 'light' : 'dark';
+  saveJSON(PREF_KEY, pref);
+  applyTheme();
+});
+function applyTheme() {
+  document.documentElement.dataset.theme = pref.theme;
+  $('btnTheme').textContent = pref.theme === 'dark' ? '工房日光' : '工作灯下';
+}
+// 提示按钮（动态加到 sizeRow 尾部）
+const hintBtn = document.createElement('button');
+hintBtn.className = 'chip'; hintBtn.textContent = '提示'; hintBtn.id = 'btnHint';
+hintBtn.addEventListener('click', showHint);
+$('sizeRow').appendChild(hintBtn);
+
+/* ---------- 启动 ---------- */
+applyTheme();
+$('btnSound').classList.toggle('on', soundOn);
+newPuzzle();
+</script>
+</body>
+</html>
