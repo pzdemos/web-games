@@ -692,13 +692,11 @@ function startWaterfall() {
       ctx.fillText(SUITS[c.c.s], 0, c.h * .3);
       ctx.restore();
     }
-    if (alive === 0 && launched >= 52) {
-      $('winMsg').classList.add('show');
-      return;
-    }
+    if (launched >= 52 && !won) return;  // 牌发尽后停止补帧（消息已由定时器显示）
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  setTimeout(() => $('winMsg').classList.add('show'), 1200);
   const pad = n => String(n).padStart(2, '0');
   $('winSub').innerHTML = `航时 <b>${fmt(seconds)}</b> · 步数 <b>${moves}</b> · 分数 <b>${score}</b><br>本船纪录 ${stats.bestScore} 分`;
 }
