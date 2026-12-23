@@ -7,6 +7,7 @@
 | 游戏 | 包名 | 在线访问 | 构建产物 |
 |------|------|---------|---------|
 | 数独早报 | —（单文件+manifest+sw，手动 cp 部署） | https://sudoku.haoaiganfan.top | `/var/www/sudoku` |
+| 邮轮牌室 · 接龙 | —（单文件） | https://solitaire.haoaiganfan.top | `/var/www/solitaire` |
 | ArtDeco 21 点 BLACKJACK | —（单文件） | https://blackjack.haoaiganfan.top | `/var/www/blackjack` |
 | 黑板数独 CHALKBOARD | —（单文件） | https://chalk-sudoku.haoaiganfan.top | `/var/www/chalksudoku` |
 | 棱镜 PRISM 三消 | —（单文件） | https://prism.haoaiganfan.top | `/var/www/prism` |
@@ -25,6 +26,7 @@
 
 ## 非工程化成员
 
+- **`games/solitaire/`** — 邮轮牌室接龙：经典 Klondike（多张连排拖拽/自动收牌/胜利瀑布），单文件，部署 `/var/www/solitaire`
 - **`games/blackjack/`** — ArtDeco 21 点：完整规则 21 点（Hit/Stand/Double/S17/BJ 3:2/筹码经济），单文件，部署 `/var/www/blackjack`
 - **`games/chalksudoku/`** — 黑板数独：黑板粉笔风数独（生成唯一解/铅笔笔记/每日种子挑战），单文件，部署 `/var/www/chalksudoku`
 - **`games/prism/`** — 棱镜 PRISM 三消：经典 match-3（条纹/棱镜特殊件/连锁倍率/洗牌），单文件游戏本体，部署 `/var/www/prism`
