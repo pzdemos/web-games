@@ -257,7 +257,7 @@ function canFound(moving, fi) {
   if (moving.length !== 1) return false;
   if (!f.length) return c.r === 1;
   const top = f[f.length - 1];
-  return top.s === c.s && c.r === top.r + 1;
+  return top.s === c.s && top.r === c.r + 1;
 }
 function autoTargets(card, from) {
   // 单张自动寻位：先 foundation 后 tab
