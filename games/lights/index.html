@@ -341,8 +341,10 @@ function pressLamp(r, c) {
   }
   updateHUD();
   sfxClick();
-  const opt = solveLightsOut();
-  if (opt) $('uiOpt').textContent = opt.filter(v => v).length + ' 步';
+  if (litCount() > 0) {
+    const opt = solveLightsOut();
+    if (opt) $('uiOpt').textContent = opt.filter(v => v).length + ' 步';
+  }
   if (litCount() === 0) win();
 }
 function win() {
