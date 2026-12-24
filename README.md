@@ -7,6 +7,7 @@
 | 游戏 | 包名 | 在线访问 | 构建产物 |
 |------|------|---------|---------|
 | 数独早报 | —（单文件+manifest+sw，手动 cp 部署） | https://sudoku.haoaiganfan.top | `/var/www/sudoku` |
+| 霓虹连连看 NEON PAI | —（单文件） | https://pai.haoaiganfan.top | `/var/www/pai` |
 | 点灯谜盒 LANTERN BOX | —（单文件） | https://lights.haoaiganfan.top | `/var/www/lights` |
 | 邮轮牌室 · 接龙 | —（单文件） | https://solitaire.haoaiganfan.top | `/var/www/solitaire` |
 | ArtDeco 21 点 BLACKJACK | —（单文件） | https://blackjack.haoaiganfan.top | `/var/www/blackjack` |
@@ -27,6 +28,7 @@
 
 ## 非工程化成员
 
+- **`games/pai/`** — 霓虹连连看：BFS 两折连通判定+成对生成必有解，单文件，部署 `/var/www/pai`
 - **`games/lights/`** — 点灯谜盒：Lights Out（GF(2) 高斯消元求解/四尺寸/必可解生成），单文件，部署 `/var/www/lights`
 - **`games/solitaire/`** — 邮轮牌室接龙：经典 Klondike（多张连排拖拽/自动收牌/胜利瀑布），单文件，部署 `/var/www/solitaire`
 - **`games/blackjack/`** — ArtDeco 21 点：完整规则 21 点（Hit/Stand/Double/S17/BJ 3:2/筹码经济），单文件，部署 `/var/www/blackjack`
