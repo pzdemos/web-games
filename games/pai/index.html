@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>霓虹连连看 NEON PAI</title>
+<meta name="description" content="深夜茶餐厅霓虹灯管风的连连看：同图案两牌两折以内连线即消除。三种难度、限时模式、提示与洗牌，霓虹连线灯管效果。">
+<link rel="stylesheet" href="https://libs.haoaiganfan.top/fonts/fonts.css">
+<style>
+:root {
+  --mono: 'IBM Plex Mono', 'SF Mono', 'Menlo', monospace;
+  --ui: -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei', sans-serif;
+  --fs-1: clamp(24px, 4.4vw, 34px);
+}
+[data-theme="dark"] {
+  --bg: #0c0812;
+  --bg-2: #120c1c;
+  --panel: #180f24;
+  --line: #2e1f45;
+  --line-strong: #4a3368;
+  --ink: #e8dcf5;
+  --ink-dim: #a292b8;
+  --ink-faint: #655879;
+  --pink: #ff4fa3;
+  --cyan: #3ee8ff;
+  --yellow: #ffd646;
+  --green: #55e88b;
+  --shadow: 0 18px 50px -18px rgba(0, 0, 0, .8);
+}
+[data-theme="light"] {
+  --bg: #f2e8f7;
+  --bg-2: #e8dcf2;
+  --panel: #f8f0fc;
+  --line: #d8c8e8;
+  --line-strong: #a58cc0;
+  --ink: #2a1f38;
+  --ink-dim: #6f5f85;
+  --ink-faint: #9d8fb0;
+  --pink: #d63384;
+  --cyan: #0e9ab8;
+  --yellow: #c79a10;
+  --green: #22a355;
+  --shadow: 0 18px 50px -22px rgba(90, 50, 120, .45);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  background: radial-gradient(ellipse at 50% 0%, var(--bg-2), var(--bg) 70%);
+  color: var(--ink); font-family: var(--mono); -webkit-font-smoothing: antialiased;
+  overflow-x: hidden; transition: background .4s;
+}
+::selection { background: var(--pink); color: #fff; }
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+.wrap { max-width: 680px; margin: 0 auto; padding: 18px 14px 46px; position: relative; z-index: 1; }
+
+/* ---------- 霓虹招牌 ---------- */
+header { text-align: center; padding: 4px 0 18px; position: relative; }
+.neon-title { font-family: var(--ui); font-size: var(--fs-1); font-weight: 900; letter-spacing: 8px;
+  color: #fff; text-shadow: 0 0 6px var(--pink), 0 0 18px var(--pink), 0 0 40px rgba(255, 79, 163, .5); }
+[data-theme="light"] .neon-title { color: var(--pink); text-shadow: 0 0 6px rgba(214, 51, 132, .4); }
+.neon-title i { font-style: normal; color: var(--cyan); text-shadow: 0 0 6px var(--cyan), 0 0 18px var(--cyan); }
+.neon-sub { margin-top: 10px; font-size: 11px; letter-spacing: 4px; color: var(--ink-dim); }
+.head-tools { position: absolute; right: 0; top: 4px; display: flex; gap: 8px; }
+.tool-btn { border: 1.5px solid var(--line-strong); border-radius: 8px; padding: 6px 12px; font-size: 11px;
+  letter-spacing: 1px; color: var(--ink-dim); font-family: var(--mono); transition: all .18s; }
+.tool-btn:hover { color: var(--cyan); border-color: var(--cyan); }
+.tool-btn.on { color: var(--cyan); border-color: var(--cyan); background: rgba(62, 232, 255, .08); }
+
+/* ---------- HUD ---------- */
+.hud { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.hud .cell { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; text-align: center; }
+.hud .cell span { display: block; font-size: 9px; letter-spacing: 2px; color: var(--ink-faint); margin-bottom: 2px; }
+.hud .cell b { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--cyan); font-variant-numeric: tabular-nums; }
+.hud .cell b.warn { color: var(--pink); }
+
+/* ---------- 棋盘 ---------- */
+.board-shell { position: relative; background: var(--panel); border: 1.5px solid var(--line-strong);
+  border-radius: 16px; box-shadow: var(--shadow), inset 0 0 40px rgba(0, 0, 0, .3); padding: 10px; }
+.board-wrap { position: relative; }
+#board { display: grid; gap: 4px; }
+.tile { aspect-ratio: 1; border-radius: 9px; cursor: pointer; position: relative;
+  background: var(--panel); border: 1.5px solid var(--line); display: grid; place-items: center;
+  transition: border-color .15s, transform .15s, box-shadow .15s; }
+.tile .glyph { width: 66%; height: 66%; opacity: .9; transition: filter .15s, opacity .15s; }
+.tile:hover { transform: scale(1.05); }
+.tile.sel { border-color: var(--cyan); box-shadow: 0 0 0 2px var(--cyan), 0 0 16px rgba(62, 232, 255, .5);
+  transform: scale(1.06); z-index: 2; }
+.tile.sel .glyph { opacity: 1; filter: drop-shadow(0 0 6px var(--cyan)); }
+.tile.hint { animation: hintflash .9s ease 3; }
+@keyframes hintflash {
+  0%, 100% { border-color: var(--line); }
+  50% { border-color: var(--yellow); box-shadow: 0 0 0 2px var(--yellow), 0 0 16px rgba(255, 214, 70, .5); }
+}
+.tile.cleared { pointer-events: none; }
+.tile .pop { position: absolute; inset: 0; border-radius: 9px; pointer-events: none; }
+
+svg#wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+#wires polyline { fill: none; stroke-linecap: round; stroke-linejoin: round;
+  stroke: var(--pink); stroke-width: 3.5; opacity: .95;
+  filter: drop-shadow(0 0 4px var(--pink)) drop-shadow(0 0 10px rgba(255, 79, 163, .6)); }
+
+/* ---------- 控制 ---------- */
+.ctrl-row { margin-top: 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+.ctrl-btn { border: 1.5px solid var(--line-strong); border-radius: 10px; padding: 10px 4px;
+  font-size: 12px; letter-spacing: 2px; color: var(--ink-dim); text-align: center; transition: all .15s; }
+.ctrl-btn:hover:not(:disabled) { color: var(--cyan); border-color: var(--cyan); }
+.ctrl-btn:disabled { opacity: .35; cursor: not-allowed; }
+.ctrl-btn .c-sub { display: block; font-size: 9.5px; margin-top: 2px; color: var(--ink-faint); letter-spacing: 1px; }
+
+/* ---------- 遮罩 ---------- */
+.overlay { position: absolute; inset: 0; display: none; place-items: center; z-index: 30;
+  background: rgba(8, 4, 14, .82); backdrop-filter: blur(4px); border-radius: 16px; }
+.overlay.show { display: grid; }
+.ov-card { text-align: center; padding: 18px; }
+.ov-card .big { font-family: var(--ui); font-size: clamp(26px, 7vw, 40px); font-weight: 900; letter-spacing: 6px;
+  color: var(--cyan); text-shadow: 0 0 8px var(--cyan), 0 0 30px rgba(62, 232, 255, .5); }
+.ov-card .big.lose { color: var(--pink); text-shadow: 0 0 8px var(--pink), 0 0 30px rgba(255, 79, 163, .5); }
+.ov-card .sub { margin-top: 12px; font-size: 13px; color: var(--ink-dim); line-height: 2.1; font-family: var(--mono); }
+.ov-card .sub b { color: var(--cyan); }
+.btn-neon { margin-top: 16px; border: 2px solid var(--cyan); color: var(--cyan); border-radius: 10px;
+  padding: 10px 32px; font-family: var(--mono); font-size: 14px; font-weight: 700; letter-spacing: 4px;
+  background: rgba(62, 232, 255, .08); transition: transform .12s, background .2s; }
+.btn-neon:hover { background: rgba(62, 232, 255, .16); }
+.btn-neon:active { transform: translateY(2px); }
+
+.diff-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.diff-chip { border: 1.5px solid var(--line-strong); border-radius: 8px; padding: 5px 13px; font-size: 11.5px;
+  letter-spacing: 1px; color: var(--ink-dim); font-family: var(--mono); transition: all .15s; }
+.diff-chip.on { color: var(--pink); border-color: var(--pink); background: rgba(255, 79, 163, .08); }
+.diff-chip:hover:not(.on) { color: var(--ink); }
+
+.toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(90px);
+  background: var(--ink); color: var(--bg); padding: 11px 22px; border-radius: 9px; font-size: 13px;
+  letter-spacing: 2px; transition: transform .35s cubic-bezier(.2,.9,.3,1); z-index: 60; }
+.toast.show { transform: translateX(-50%) translateY(0); }
+footer { margin-top: 22px; text-align: center; font-size: 11px; letter-spacing: 2px; color: var(--ink-faint); }
+footer a { color: var(--ink-dim); text-decoration: none; border-bottom: 1px solid var(--ink-faint); }
+footer a:hover { color: var(--cyan); border-color: var(--cyan); }
+
+@media (max-width: 460px) {
+  .wrap { padding: 12px 8px 38px; }
+  .board-shell { padding: 6px; }
+  #board { gap: 3px; }
+  .hud { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="neon-title">霓虹<i>连连看</i> NEON PAI</div>
+    <div class="neon-sub">深夜茶餐厅 · 同图案两牌两折内连线即消</div>
+    <div class="head-tools">
+      <button class="tool-btn" id="btnSound">音效</button>
+      <button class="tool-btn" id="btnTheme">日光版</button>
+    </div>
+  </header>
+
+  <div class="diff-row" id="diffRow">
+    <button class="diff-chip on" data-d="easy">悠 闲</button>
+    <button class="diff-chip" data-d="normal">标 准</button>
+    <button class="diff-chip" data-d="hard">紧 张</button>
+  </div>
+
+  <div class="hud">
+    <div class="cell"><span>TIME 时间</span><b id="uiTime">--</b></div>
+    <div class="cell"><span>PAIRS 剩余对</span><b id="uiPairs">--</b></div>
+    <div class="cell"><span>SCORE 分数</span><b id="uiScore">0</b></div>
+    <div class="cell"><span>COMBO 连消</span><b id="uiCombo">0</b></div>
+  </div>
+
+  <div class="board-shell">
+    <div class="board-wrap">
+      <div id="board"></div>
+      <svg id="wires"></svg>
+    </div>
+    <div class="overlay show" id="overlayEl">
+      <div class="ov-card">
+        <div class="big" id="ovBig">准备开台</div>
+        <div class="sub" id="ovSub">选两张相同图案的牌，两折以内连线即消除<br>限时内清空全部牌面</div>
+        <button class="btn-neon" id="btnStart">开 台</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ctrl-row">
+    <button class="ctrl-btn" id="btnHint">提示<span class="c-sub">×3</span></button>
+    <button class="ctrl-btn" id="btnShuffle">洗牌<span class="c-sub">×2</span></button>
+    <button class="ctrl-btn" id="btnPause">暂停<span class="c-sub">P</span></button>
+    <button class="ctrl-btn" id="btnNew">新局<span class="c-sub">R</span></button>
+  </div>
+
+  <div class="toast" id="toastEl">已重排</div>
+<div class="footer-wrap"><footer>霓虹连连看 NEON PAI —— <a href="https://games.haoaiganfan.top" target="_blank" rel="noopener">游戏厅</a> 出品</footer>
+</div>
+
+<script>
+'use strict';
+/* ================================================================
+   霓虹连连看 —— BFS 两折连通 / 成对生成必有解
+================================================================ */
+const $ = id => document.getElementById(id);
+const KEY_STAT = 'neonpai.stats', KEY_PREF = 'neonpai.pref';
+
+function loadJSON(k, fb) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; } catch { return fb; } }
+function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+
+/* ---------- 图案（SVG 霓虹符号 12 种） ---------- */
+const GLYPHS = [
+  ['star',   '#ff4fa3', 'M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z'],
+  ['moon',   '#3ee8ff', 'M16.5 3.5A9.5 9.5 0 1 0 21 14.5 7.5 7.5 0 0 1 16.5 3.5z'],
+  ['heart',  '#ff6b6b', 'M12 21S4 14.5 4 9a4.2 4.2 0 0 1 8-2 4.2 4.2 0 0 1 8 2c0 5.5-8 12-8 12z'],
+  ['bolt',   '#ffd646', 'M13 2L4 14h6l-1 8 9-12h-6z'],
+  ['drop',   '#3ee8ff', 'M12 2s6 7 6 11.5a6 6 0 0 1-12 0C6 9 12 2 12 2z'],
+  ['leaf',   '#55e88b', 'M4 20C4 10 10 4 20 4c0 10-6 16-16 16zM4 20c4-4 8-6 12-8'],
+  ['note',   '#c9a2ff', 'M9 18V6l11-2v12M9 18a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0zm11-2a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0z'],
+  ['gear',   '#ffb454', 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.5 4l2-2-2-3-2.4.9a7 7 0 0 0-2.1-1.2L15.5 4h-3.5l-.5 2.7a7 7 0 0 0-2.1 1.2L7 7l-2 3 2 2-2 2 2 3 2.4-.9a7 7 0 0 0 2.1 1.2L12 20h.5l.5-2.7a7 7 0 0 0 2.1-1.2l2.4.9 2-3z'],
+  ['diamond','#7ef0c8', 'M12 2l7 10-7 10-7-10z'],
+  ['anchor', '#7ab8ff', 'M12 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 8v12M5 13a7 7 0 0 0 14 0M3 13h4m10 0h4'],
+  ['clover', '#55e88b', 'M12 12c-3-1-5-3-5-5a2.5 2.5 0 0 1 5-1 2.5 2.5 0 0 1 5 1c0 2-2 4-5 5zm0 0c3 1 5 3 5 5a2.5 2.5 0 0 1-5 1 2.5 2.5 0 0 1-5-1c0-2 2-4 5-5z'],
+  ['key',    '#ffd646', 'M14 3a5 5 0 0 0-4.6 7L4 15.4V20h4.5v-2.5H11v-3h3l1.2-1.2A5 5 0 0 0 14 3zm1.5 4.5a1.5 1.5 0 1 1 0-.01z'],
+];
+const NG = GLYPHS.length;
+
+/* ---------- 难度 ---------- */
+const DIFFS = {
+  easy:   { cols: 8, rows: 6, kinds: 8,  time: 300, name: '悠闲' },
+  normal: { cols: 10, rows: 8, kinds: 10, time: 360, name: '标准' },
+  hard:   { cols: 12, rows: 10, kinds: 12, time: 420, name: '紧张' },
+};
+let diffKey = 'easy';
+
+/* ---------- 状态 ---------- */
+let grid = [];              // grid[r][c] = kindIdx | null
+let sel = null;
+let remaining = 0;
+let score = 0, combo = 0, comboT = 0;
+let timeLeft = 0, timerInt = null, paused = false;
+let hints = 3, shuffles = 2;
+let running = false;
+let stats = loadJSON(KEY_STAT, {});
+let pref = loadJSON(KEY_PREF, { theme: 'dark', sound: true });
+let soundOn = pref.sound !== false;
+
+/* ---------- 连通判定（BFS ≤2 转角） ---------- */
+// 返回路径点数组（含端点，逻辑坐标）或 null
+function findPath(a, b) {
+  if (!sameKind(a, b)) return null;
+  const R = DIFFS[diffKey].rows, C = DIFFS[diffKey].cols;
+  const W = C + 2, H = R + 2;
+  // 扩展一圈：外圈永远可走
+  const block = (r, c) => {
+    if (r < 0 || r >= H || c < 0 || c >= W) return true;
+    if (r === 0 || r === H - 1 || c === 0 || c === W - 1) return false;
+    const rr = r - 1, cc = c - 1;
+    return grid[rr][cc] !== null;
+  };
+  const A = { r: a.r + 1, c: a.c + 1 }, B = { r: b.r + 1, c: b.c + 1 };
+  // BFS：状态 (r, c, dir, turns)
+  const DIRS = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  const best = Array.from({length: H}, () => Array.from({length: W}, () => [9, 9, 9, 9]));
+  const isB = (r, c) => r === B.r && c === B.c;
+  const passable = (r, c) => isB(r, c) || !block(r, c);
+  const queue = [];
+  for (const [dr, dc] of DIRS) {
+    const nr = A.r + dr, nc = A.c + dc;
+    if (passable(nr, nc)) {
+      queue.push({ r: nr, c: nc, dr, dc, turns: 0, path: [A, { r: nr, c: nc }] });
+      best[nr][nc][dr] = 0;
+    }
+  }
+  while (queue.length) {
+    const cur = queue.shift();
+    if (isB(cur.r, cur.c)) return cur.path;
+    for (const [dr, dc] of DIRS) {
+      const nr = cur.r + dr, nc = cur.c + dc;
+      if (!passable(nr, nc)) continue;
+      const turns = cur.turns + ((dr === cur.dr && dc === cur.dc) ? 0 : 1);
+      if (turns > 2) continue;
+      if (best[nr][nc][dr] <= turns) continue;
+      best[nr][nc][dr] = turns;
+      queue.push({ r: nr, c: nc, dr, dc, turns, path: [...cur.path, { r: nr, c: nc }] });
+    }
+  }
+  return null;
+}
+function sameKind(a, b) {
+  if ((a.r === b.r && a.c === b.c)) return false;
+  return grid[a.r][a.c] !== null && grid[b.r][b.c] !== null && grid[a.r][a.c] === grid[b.r][b.c];
+}
+
+/* ---------- 生成（成对 + 必有解） ---------- */
+function generate() {
+  const { cols, rows, kinds } = DIFFS[diffKey];
+  const total = cols * rows;
+  if (total % 2) { /* 不应发生 */ }
+  grid = Array.from({length: rows}, () => new Array(cols).fill(null));
+  const cells = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push({ r, c });
+  // 洗牌布局
+  for (let i = cells.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [cells[i], cells[j]] = [cells[j], cells[i]]; }
+  // 成对填充（随机图案）
+  const half = total / 2;
+  const pairs = [];
+  for (let i = 0; i < half; i++) {
+    const kind = Math.floor(Math.random() * kinds);
+    pairs.push(kind, kind);
+  }
+  cells.forEach((cell, i) => { grid[cell.r][cell.c] = pairs[i]; });
+  remaining = total;
+  // 保证初始有解：无解则重洗布局（图案不变）
+  let tries = 0;
+  while (!findAnyPair() && tries < 50) {
+    for (let i = cells.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [cells[i], cells[j]] = [cells[j], cells[i]]; }
+    cells.forEach((cell, i) => { grid[cell.r][cell.c] = pairs[i]; });
+    tries++;
+  }
+}
+function findAnyPair() {
+  const R = DIFFS[diffKey].rows, C = DIFFS[diffKey].cols;
+  const list = [];
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (grid[r][c] !== null) list.push({ r, c });
+  for (let i = 0; i < list.length; i++)
+    for (let j = i + 1; j < list.length; j++) {
+      if (grid[list[i].r][list[i].c] !== grid[list[j].r][list[j].c]) continue;
+      if (findPath(list[i], list[j])) return [list[i], list[j]];
+    }
+  return null;
+}
+function reshuffle() {
+  sel = null;
+  // 收集剩余图案重洗布局
+  const kindsArr = [];
+  const R = DIFFS[diffKey].rows, C = DIFFS[diffKey].cols;
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (grid[r][c] !== null) kindsArr.push(grid[r][c]);
+  if (!kindsArr.length) return;
+  for (let tries = 0; tries < 60; tries++) {
+    const arr = shuffleArr(kindsArr.slice());
+    const cells = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (grid[r][c] !== null) cells.push({ r, c });
+    for (let i = cells.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [cells[i], cells[j]] = [cells[j], cells[i]]; }
+    const backup = grid.map(row => row.slice());
+    cells.forEach((cell, i) => { grid[cell.r][cell.c] = arr[i]; });
+    if (findAnyPair()) { renderBoard(); showToast('已重排'); return; }
+    grid = backup;
+  }
+  renderAll();
+}
+function shuffleArr(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+/* ---------- 渲染 ---------- */
+const boardEl = $('board');
+function glyphSVG(idx, cls) {
+  const [name, color, path] = GLYPHS[idx];
+  return `<svg class="glyph ${cls || ''}" viewBox="0 0 24 24"><path d="${path}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="filter: drop-shadow(0 0 3px ${color})"/></svg>`;
+}
+function renderBoard() {
+  const { cols, rows } = DIFFS[diffKey];
+  boardEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  boardEl.innerHTML = '';
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const t = document.createElement('div');
+    t.className = 'tile' + (grid[r][c] === null ? ' cleared' : '');
+    t.dataset.r = r; t.dataset.c = c;
+    if (grid[r][c] !== null) t.innerHTML = glyphSVG(grid[r][c]);
+    else {
+      t.style.visibility = 'hidden';
+      t.innerHTML = '<div class="pop"></div>';
+    }
+    t.addEventListener('click', () => tileClick(r, c));
+    boardEl.appendChild(t);
+  }
+  // wires svg 尺寸同步
+  const wires = $('wires');
+  wires.setAttribute('viewBox', `0 0 ${cols * 60} ${rows * 60}`);
+}
+function tileEl(r, c) {
+  return boardEl.querySelector(`.tile[data-r="${r}"][data-c="${c}"]`);
+}
+function drawWire(path) {
+  // path 逻辑坐标（含 -1 外圈），映射到格中心
+  const { cols, rows } = DIFFS[diffKey];
+  const cw = boardEl.clientWidth / cols, ch = boardEl.clientHeight / rows;
+  const pts = path.map(p => `${(p.c - 0.5) * cw + cw / 2},${(p.r - 0.5) * ch + ch / 2}`).join(' ');
+  const wires = $('wires');
+  wires.setAttribute('viewBox', `0 0 ${cols * cw} ${rows * ch}`);
+  const pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  pl.setAttribute('points', pts);
+  wires.appendChild(pl);
+  setTimeout(() => pl.remove(), 420);
+}
+function updateHUD() {
+  $('uiPairs').textContent = remaining / 2;
+  $('uiScore').textContent = score;
+  $('uiCombo').textContent = combo > 1 ? '×' + combo : 0;
+}
+
+/* ---------- 点击 ---------- */
+async function tileClick(r, c) {
+  if (!running || grid[r][c] === null) return;
+  if (sel && sel.r === r && sel.c === c) { sel = null; renderSel(); return; }
+  if (sel && sameKind(sel, { r, c })) {
+    const path = findPath(sel, { r, c });
+    if (path) {
+      drawWire(path);
+      // 消除
+      grid[sel.r][sel.c] = null;
+      grid[r][c] = null;
+      const el1 = tileEl(sel.r, sel.c), el2 = tileEl(r, c);
+      el1.classList.add('cleared'); el2.classList.add('cleared');
+      el1.style.visibility = 'hidden'; el2.style.visibility = 'hidden';
+      combo = (comboT > 0) ? combo + 1 : 1;
+      comboT = 3;
+      score += 100 * combo + (DIFFS[diffKey].name === '紧张' ? 20 : 0);
+      remaining -= 2;
+      timeLeft += 3;
+      sel = null;
+      renderSel();
+      updateHUD();
+      sfxPop();
+      // 洗牌检查
+      if (remaining > 0 && !findAnyPair()) {
+        if (shuffles > 0) { shuffles--; reshuffle(); showToast('无解自动洗牌'); }
+      }
+      if (remaining === 0) { winGame(); return; }
+      return;
+    }
+  }
+  sel = { r, c };
+  renderSel();
+  sfxSel();
+}
+function renderSel() {
+  boardEl.querySelectorAll('.tile').forEach(t => t.classList.remove('sel'));
+  if (sel) {
+    const el = tileEl(sel.r, sel.c);
+    if (el) el.classList.add('sel');
+  }
+}
+
+/* ---------- 流程 ---------- */
+function startGame() {
+  $('overlayEl').classList.remove('show');
+  running = true; paused = false;
+  score = 0; combo = 0; comboT = 0;
+  hints = 3; shuffles = 2;
+  sel = null;
+  timeLeft = DIFFS[diffKey].time;
+  generate();
+  renderBoard();
+  updateHUD();
+  $('uiTime').textContent = timeLeft + 's';
+  clearInterval(timerInt);
+  timerInt = setInterval(() => {
+    if (!running || paused) return;
+    comboT -= 1; if (comboT <= 0) combo = 0;
+    timeLeft--;
+    const t = $('uiTime');
+    t.textContent = timeLeft + 's';
+    t.classList.toggle('warn', timeLeft <= 30);
+    if (timeLeft <= 0) loseGame();
+  }, 1000);
+}
+function winGame() {
+  running = false;
+  clearInterval(timerInt);
+  const bonus = timeLeft * 10;
+  score += bonus;
+  updateHUD();
+  $('ovBig').textContent = '开台成功';
+  $('ovBig').className = 'big';
+  $('ovSub').innerHTML = `全部清空！时间奖励 <b>+${bonus}</b><br>最终分数 <b>${score}</b> · 本机最佳 <b>${(stats.bestScore || 0)}</b>`;
+  if (score > (stats.bestScore || 0)) { stats.bestScore = score; saveJSON(KEY_STAT, stats); }
+  $('overlayEl').classList.add('show');
+  sfxWin();
+}
+function loseGame() {
+  running = false;
+  clearInterval(timerInt);
+  if (score > (stats.bestScore || 0)) { stats.bestScore = score; saveJSON(KEY_STAT, stats); }
+  $('ovBig').textContent = '时间到';
+  $('ovBig').className = 'big lose';
+  $('ovSub').innerHTML = `还剩 <b>${remaining / 2}</b> 对未消 · 分数 <b>${score}</b><br>再试一次？`;
+  $('overlayEl').classList.add('show');
+}
+function showHint() {
+  if (!running) return;
+  const pair = findAnyPair();
+  if (!pair) { if (shuffles > 0) { shuffles--; reshuffle(); } return; }
+  for (const p of pair) {
+    const el = tileEl(p.r, p.c);
+    if (el) { el.classList.remove('hint'); void el.offsetWidth; el.classList.add('hint'); }
+  }
+}
+
+/* ---------- 音效 ---------- */
+let AC = null;
+function ac() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; }
+function tone(f, dur, gain, type) {
+  if (!soundOn) return;
+  try {
+    const a = ac(), o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(gain, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + dur);
+    o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + dur);
+  } catch {}
+}
+const sfxSel = () => tone(620, .06, .05, 'square');
+const sfxPop = () => { tone(880, .1, .09, 'triangle'); tone(1320, .12, .05, 'sine', .05); };
+const sfxWin = () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .2, .09, 'sine', i * .12));
+
+/* ---------- 控件 ---------- */
+$('btnHint').addEventListener('click', showHint);
+let toastTmr = null;
+function showToast(msg) {
+  const t = $('toastEl'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTmr); toastTmr = setTimeout(() => t.classList.remove('show'), 1800);
+}
+$('btnShuffle').addEventListener('click', () => { if (running && shuffles > 0) { shuffles--; reshuffle(); } });
+$('btnPause').addEventListener('click', () => {
+  if (!running) return;
+  paused = !paused;
+  $('btnPause').textContent = paused ? '继续' : '暂停';
+});
+$('btnNew').addEventListener('click', () => startGame());
+$('btnStart').addEventListener('click', () => startGame());
+$('btnSound').addEventListener('click', () => {
+  soundOn = !soundOn;
+  $('btnSound').classList.toggle('on', soundOn);
+  pref.sound = soundOn; saveJSON(KEY_PREF, pref);
+  if (soundOn) tone(660, .08, .06);
+});
+$('btnTheme').addEventListener('click', () => {
+  pref.theme = pref.theme === 'dark' ? 'light' : 'dark';
+  saveJSON(KEY_PREF, pref);
+  applyTheme();
+});
+function applyTheme() {
+  document.documentElement.dataset.theme = pref.theme;
+  $('btnTheme').textContent = pref.theme === 'dark' ? '日光版' : '夜霓虹';
+}
+$('diffRow').addEventListener('click', e => {
+  const b = e.target.closest('.diff-chip'); if (!b) return;
+  diffKey = b.dataset.d;
+  document.querySelectorAll('#diffRow .diff-chip').forEach(x => x.classList.toggle('on', x === b));
+  startGame();
+});
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === 'h') showHint();
+  if (k === 'r') startGame();
+  if (k === 'p') $('btnPause').click();
+});
+window.addEventListener('resize', () => renderBoard());
+
+/* ---------- 启动 ---------- */
+applyTheme();
+$('btnSound').classList.toggle('on', soundOn);
+generate();
+renderBoard();
+updateHUD();
+</script>
+</body>
+</html>
