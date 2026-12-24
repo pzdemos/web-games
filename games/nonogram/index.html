@@ -209,7 +209,7 @@ footer a{color:var(--ink2); text-decoration:underline; text-underline-offset:3px
 /* ---------- 移动端 ---------- */
 @media (max-width:760px){
   header{padding:14px 16px 10px}
-  .brand h1{font-size:1.7rem}
+  .brand h1{font-size:1.45rem; white-space:nowrap}
   main{flex-direction:column; gap:14px; padding:14px 12px 22px}
   aside{width:100%}
   #gallery{display:flex; gap:8px; overflow-x:auto; padding-bottom:6px}
@@ -486,7 +486,8 @@ function sizeBoard(){
   const maxRR = Math.max(...S.clueR.map(a => a.length));
   const maxRC = Math.max(...S.clueC.map(a => a.length));
   const rcw = maxRR * 15 + 16, cch = maxRC * 15 + 12;
-  const availW = Math.min(window.innerWidth - 28, 620);
+  const chrome = window.innerWidth <= 760 ? 84 : 108; // main左右 padding + 绷架 + 布底 + 余量
+  const availW = Math.min(window.innerWidth - chrome, 620);
   const availH = Math.max(window.innerHeight - 330, 240);
   let cell = Math.floor(Math.min((availW - rcw - 12) / n, (availH - cch - 12) / n));
   cell = Math.max(15, Math.min(cell, 34));
