@@ -336,6 +336,7 @@ function startLevel(lv){
   updateHUD();
 }
 function drawOrb(c2, x, y, r, colorId, alpha){
+  if (!(r > 0)) return;
   const g = GLASS[colorId];
   c2.save();
   if (alpha != null) c2.globalAlpha = alpha;
@@ -564,7 +565,7 @@ function draw(dt){
   if (S.shot) drawOrb(ctx, S.shot.x, S.shot.y, R, S.shot.color);
   // 粒子
   for (const f of S.fx){
-    if (f.kind === 'pop') drawOrb(ctx, f.x, f.y, R * (1 - f.t * 2.4), f.color, Math.max(0, 1 - f.t * 3));
+    if (f.kind === 'pop') drawOrb(ctx, f.x, f.y, Math.max(.1, R * (1 - f.t * 2.4)), f.color, Math.max(0, 1 - f.t * 3));
     else if (f.kind === 'fall') drawOrb(ctx, f.x, f.y, R * .96, f.color, Math.max(0, 1 - f.t));
     else {
       const g = GLASS[f.color];
@@ -586,33 +587,35 @@ function draw(dt){
 /* ---------- 主循环 ---------- */
 let lastT = 0;
 function frame(t){
-  const dt = Math.min((t - lastT) / 1000, .05) || 0;
-  lastT = t;
-  if (S.state === 'fly' && S.shot){
-    const s = S.shot;
-    s.x += s.dx * 800 * dt; s.y += s.dy * 800 * dt;
-    if (s.x < R){ s.x = 2 * R - s.x; s.dx = -s.dx; }
-    if (s.x > W - R){ s.x = 2 * (W - R) - s.x; s.dx = -s.dx; }
-    if (s.y <= R){ s.hit = null; landShot(); }
-    else {
-      s.hit = null;
-      outer:
-      for (let r = 0; r < ROWS; r++) for (let c = 0; c < rowCols(r); c++){
-        if (S.grid[r][c] == null) continue;
-        const ddx = s.x - rowX(r, c), ddy = s.y - rowY(r);
-        if (ddx * ddx + ddy * ddy < (2 * R) * (2 * R) * .82){ s.hit = [r, c]; break outer; }
+  try{
+    const dt = Math.min((t - lastT) / 1000, .05) || 0;
+    lastT = t;
+    if (S.state === 'fly' && S.shot){
+      const s = S.shot;
+      s.x += s.dx * 800 * dt; s.y += s.dy * 800 * dt;
+      if (s.x < R){ s.x = 2 * R - s.x; s.dx = -s.dx; }
+      if (s.x > W - R){ s.x = 2 * (W - R) - s.x; s.dx = -s.dx; }
+      if (s.y <= R){ s.hit = null; landShot(); }
+      else {
+        s.hit = null;
+        outer:
+        for (let r = 0; r < ROWS; r++) for (let c = 0; c < rowCols(r); c++){
+          if (S.grid[r][c] == null) continue;
+          const ddx = s.x - rowX(r, c), ddy = s.y - rowY(r);
+          if (ddx * ddx + ddy * ddy < (2 * R) * (2 * R) * .82){ s.hit = [r, c]; break outer; }
+        }
+        if (s.hit) landShot();
+        else if (s.y < -R * 2){ S.shot = null; S.state = 'aim'; }
       }
-      if (s.hit) landShot();
-      else if (s.y < -R * 2){ S.shot = null; S.state = 'aim'; }
     }
-  }
-  for (const f of S.fx){
-    f.t += dt;
-    if (f.kind === 'fall'){ f.vy += 900 * dt; f.y += f.vy * dt; f.x += (f.vx || 0) * dt; }
-    else { f.x += (f.vx || 0) * dt; f.y += (f.vy || 0) * dt; }
-  }
-  S.fx = S.fx.filter(f => f.kind === 'spark' ? f.t < .7 : f.t < .5);
-  draw(dt);
+    for (const f of S.fx){
+      f.t += dt;
+      if (f.kind === 'fall'){ f.vy += 900 * dt; f.y += f.vy * dt; f.x += (f.vx || 0) * dt; }
+      else { f.x += (f.vx || 0) * dt; f.y += (f.vy || 0) * dt; }
+    }
+    S.fx = S.fx.filter(f => f.kind === 'spark' ? f.t < .7 : f.t < .5);
+    draw(dt);
+  }catch(err){ console.warn('frame skipped:', err && err.message); }
   requestAnimationFrame(frame);
 }
 
@@ -726,6 +729,7 @@ window.__rig = {
   fire(){ tryShoot(); },
   inject(){ injectRow(); },
   pipe(){ dropFloating(); updateHUD(); },
+  reset(lv){ startLevel(lv); },
   grid(){ return S.grid.map(row => row.map(v => v == null ? -1 : v)); },
   info(){ return { score:S.score, best:S.best, level:S.level, state:S.state, shotsLeft:S.shotsLeft, cur:S.cur, next:S.next, aimAngle:S.aimAngle }; },
   dangerY: rowY(DANGER_ROW) - R, W, H, R,
