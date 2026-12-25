@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小行星 ASTEROIDS — 1979 矢量显像管</title>
+<style>
+:root{
+  --bg:#0a0f0d; --bezel:#151b18; --panel:#121915;
+  --ink:#b8ffcf; --ink2:#5e8f76; --ink3:#3c584a;
+  --line:rgba(184,255,207,.16); --line2:rgba(184,255,207,.34);
+  --accent:#ffd24a;
+  --mono:'JetBrains Mono','SF Mono','Menlo',monospace;
+  --sans:'Inter','HarmonyOS Sans SC','PingFang SC','MiSans','Microsoft YaHei',sans-serif;
+}
+html[data-theme="light"]{
+  --bg:#efe9dc; --bezel:#e2dac8; --panel:#f6f1e4;
+  --ink:#20342b; --ink2:#5e7368; --ink3:#8b9a91;
+  --line:rgba(32,52,43,.16); --line2:rgba(32,52,43,.36);
+  --accent:#b2562a;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--sans); color:var(--ink); background:var(--bg);
+  min-height:100vh; line-height:1.7; font-size:var(--fs-4);
+}
+:root{--fs-1:2rem; --fs-2:1.15rem; --fs-3:1rem; --fs-4:.88rem; --fs-5:.75rem}
+button{font-family:inherit; color:inherit; background:none; border:none; cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+header{
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  padding:14px 24px 10px; border-bottom:1px solid var(--line);
+}
+.brand{display:flex; align-items:baseline; gap:14px; min-width:0}
+.brand h1{font-family:var(--mono); font-size:var(--fs-1); font-weight:800; letter-spacing:.14em; line-height:1.15}
+.brand .sub{font-size:var(--fs-5); color:var(--ink2); letter-spacing:.3em}
+.ctrl{display:flex; gap:8px}
+.ctrl button{
+  width:40px; height:40px; border:1px solid var(--line2); border-radius:8px;
+  display:flex; align-items:center; justify-content:center; background:var(--panel);
+  transition:transform .15s;
+}
+.ctrl button:active{transform:translateY(1px)}
+.ctrl svg{width:20px; height:20px}
+
+main{max-width:860px; margin:0 auto; padding:14px 16px 26px}
+
+.hud{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  background:var(--panel); border:1px solid var(--line); border-radius:12px;
+  padding:9px 16px; margin-bottom:12px; flex-wrap:wrap;
+}
+.hud .stat{display:flex; flex-direction:column; line-height:1.3}
+.hud .k{font-size:var(--fs-5); color:var(--ink2); letter-spacing:.2em}
+.hud .v{font-family:var(--mono); font-size:var(--fs-2); font-weight:700; font-variant-numeric:tabular-nums}
+.hud .v.acc{color:var(--accent)}
+.lives{display:flex; gap:6px; align-items:center; min-height:26px}
+.lives svg{width:17px; height:17px}
+.btn{
+  padding:7px 14px; font-size:var(--fs-4); letter-spacing:.14em; border-radius:8px;
+  border:1px solid var(--line2); background:var(--panel); white-space:nowrap; transition:transform .15s;
+}
+.btn:active{transform:translateY(1px)}
+
+/* ---------- 显像管机身 ---------- */
+.tube{
+  position:relative; max-width:800px; margin:0 auto; border-radius:18px;
+  background:var(--bezel); padding:16px;
+  box-shadow:0 6px 26px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.08);
+}
+#cv{display:block; width:100%; height:auto; border-radius:10px; background:#060a08}
+html[data-theme="light"] #cv{background:#f4efe2}
+.scan{
+  position:absolute; inset:16px; border-radius:10px; pointer-events:none;
+  background:repeating-linear-gradient(0deg, rgba(0,0,0,.24) 0 1px, transparent 1px 3px);
+  mix-blend-mode:multiply;
+}
+html[data-theme="light"] .scan{opacity:.35}
+.vig{
+  position:absolute; inset:16px; border-radius:10px; pointer-events:none;
+  background:radial-gradient(115% 115% at 50% 45%, transparent 62%, rgba(0,0,0,.42) 100%);
+}
+html[data-theme="light"] .vig{background:radial-gradient(115% 115% at 50% 45%, transparent 68%, rgba(60,50,30,.2) 100%)}
+.tips{max-width:800px; margin:10px auto 0; text-align:center; font-size:var(--fs-5); color:var(--ink2); letter-spacing:.08em}
+
+/* ---------- 触控舵盘 ---------- */
+.pads{display:none; max-width:800px; margin:12px auto 0; justify-content:space-between; gap:10px; user-select:none}
+.pad{
+  width:64px; height:64px; border-radius:12px; border:1.5px solid var(--line2);
+  background:var(--panel); display:flex; align-items:center; justify-content:center;
+  font-family:var(--mono); font-size:var(--fs-2); font-weight:700; touch-action:none;
+}
+.pad:active{background:var(--line)}
+.pad.fire{width:84px; border-radius:50%; border-color:var(--accent); color:var(--accent)}
+@media (pointer:coarse){ .pads{display:flex} }
+@media (max-width:640px){ .pad{width:58px; height:58px} .pad.fire{width:76px} }
+
+footer{border-top:1px solid var(--line); padding:14px 24px 22px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:20px}
+footer p{font-size:var(--fs-5); color:var(--ink3); letter-spacing:.1em}
+footer a{color:var(--ink2); text-decoration:underline; text-underline-offset:3px}
+
+.veil{position:fixed; inset:0; background:rgba(4,8,6,.72); display:flex; align-items:center; justify-content:center; z-index:40; padding:18px}
+.veil[hidden]{display:none}
+.modal{
+  background:var(--panel); border:1px solid var(--line2); border-radius:14px;
+  padding:24px 30px; max-width:430px; width:100%; text-align:center; position:relative;
+  box-shadow:0 10px 34px rgba(0,0,0,.45); animation:pin .26s cubic-bezier(.2,.9,.3,1);
+}
+@keyframes pin{from{transform:translateY(14px) scale(.97); opacity:0}}
+.modal h2{font-family:var(--mono); font-size:var(--fs-1); letter-spacing:.18em}
+.modal .cap{font-size:var(--fs-5); color:var(--ink2); letter-spacing:.3em; margin:4px 0 12px}
+.modal .big{font-family:var(--mono); font-size:2.3rem; font-weight:800; color:var(--accent); margin:10px 0 4px; font-variant-numeric:tabular-nums}
+.modal .rstats{font-size:var(--fs-4); color:var(--ink2); margin-bottom:16px; letter-spacing:.06em}
+.rbtns{display:flex; gap:10px; justify-content:center}
+.rbtns button{padding:9px 20px; border-radius:8px; font-size:var(--fs-4); letter-spacing:.16em; border:1px solid var(--line2)}
+.rbtns button.pri{background:var(--accent); border-color:var(--accent); color:#111}
+html[data-theme="light"] .rbtns button.pri{color:#fff}
+.help-body{text-align:left; font-size:var(--fs-4); line-height:1.95}
+.help-body b{color:var(--accent); font-weight:700}
+#toast{
+  position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(8px);
+  background:var(--ink); color:var(--bg); font-size:var(--fs-4); letter-spacing:.1em;
+  padding:9px 20px; border-radius:8px; opacity:0; pointer-events:none; z-index:60;
+  transition:opacity .25s, transform .25s;
+}
+#toast.show{opacity:.96; transform:translateX(-50%) translateY(0)}
+@media (max-width:640px){
+  header{padding:12px 14px 8px; flex-wrap:wrap; gap:8px}
+  .brand h1{font-size:1.35rem; white-space:nowrap}
+  .ctrl{margin-left:auto}
+  main{padding:10px 10px 20px}
+  .tube{padding:10px; border-radius:12px}
+  .scan,.vig{inset:10px}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none!important; transition:none!important} }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div>
+      <h1>ASTEROIDS</h1>
+      <div class="sub">小行星 · 1979 矢量显像管</div>
+    </div>
+  </div>
+  <div class="ctrl">
+    <button id="btnHelp" title="操作手册" aria-label="操作手册">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.2 2.4c-.8.3-.8 1-.8 1.6"/><circle cx="12" cy="16.6" r=".4" fill="currentColor"/></svg>
+    </button>
+    <button id="btnSound" title="声音" aria-label="声音开关"></button>
+    <button id="btnTheme" title="布光" aria-label="磷光夜幕与制图桌切换"></button>
+  </div>
+</header>
+
+<main>
+  <div class="hud">
+    <div class="stat"><span class="k">得分</span><span class="v acc" id="stScore">0</span></div>
+    <div class="stat"><span class="k">最高</span><span class="v" id="stBest">0</span></div>
+    <div class="stat"><span class="k">波次</span><span class="v" id="stWave">1</span></div>
+    <div class="stat"><span class="k">舰存</span><span class="lives" id="stLives"></span></div>
+    <button class="btn" id="btnPause">暂停</button>
+    <button class="btn" id="btnNew">重开</button>
+  </div>
+
+  <div class="tube">
+    <canvas id="cv" width="1600" height="1200"></canvas>
+    <div class="scan"></div>
+    <div class="vig"></div>
+  </div>
+
+  <div class="pads">
+    <button class="pad" id="padL">◀</button>
+    <button class="pad" id="padT">▲</button>
+    <button class="pad" id="padR">▶</button>
+    <button class="pad fire" id="padF">FIRE</button>
+  </div>
+
+  <p class="tips">←→ 转舰 · ↑ 推进 · 空格开火 · H 超空间跳跃 · P 暂停；石碎三段，全清进下一波。</p>
+</main>
+
+<footer>
+  <p>惯性是真的：推进给的是加速度，松手还会飘。石越碎越小、越小越快、分越高。</p>
+  <p><a href="https://games.haoaiganfan.top" target="_blank" rel="noopener">游戏厅</a> · 矢量管出品 · 全程本地运算</p>
+</footer>
+
+<div class="veil" id="veilOver" hidden>
+  <div class="modal">
+    <h2>GAME OVER</h2>
+    <div class="cap">舰沉于石海</div>
+    <div class="big" id="ovScore">0</div>
+    <div class="rstats" id="ovStats"></div>
+    <div class="rbtns"><button id="btnRetry" class="pri">再启航程</button></div>
+  </div>
+</div>
+
+<div class="veil" id="veilHelp" hidden>
+  <div class="modal">
+    <h2>航员手册</h2>
+    <div class="cap">ASTEROIDS · 操作</div>
+    <div class="help-body">
+      <p><b>←→</b> 只管转向，<b>↑</b> 只给推力——没有刹车，靠惯性漂。<b>空格</b>开火（同屏至多四发），石裂成两半、越裂越小越快， smallest 值 100 分。</p>
+      <p style="margin-top:8px"><b>H 超空间</b>：随机瞬移保命（有冷却）。飞碟不定期来袭：大慢小快，小飞碟会瞄着你打，值 1000 分。每 10000 分加一舰。</p>
+      <p style="margin-top:8px">触屏用屏下舵盘。<b>P</b> 暂停。</p>
+    </div>
+    <div class="rbtns"><button id="btnHelpClose" class="pri">出航</button></div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const BEST_KEY = 'asteroids.best', PREF_KEY = 'asteroids.pref';
+function loadJSON(k, fb){ try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; }catch{ return fb; } }
+function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
+let pref = loadJSON(PREF_KEY, { theme:'dark', sound:true });
+
+/* ---------- 世界常量 ---------- */
+const W = 800, H = 600;
+const RADIUS = { 3:46, 2:27, 1:15 };           // 大/中/小
+const SCORE_OF = { 3:20, 2:50, 1:100 };
+const SPEED_OF = { 3:[28,55], 2:[52,95], 1:[92,150] };
+const BULLET_SPEED = 660, BULLET_LIFE = 1.15, BULLET_MAX = 4;
+const SHIP_TURN = 4.3, SHIP_THRUST = 330, FRICTION = 0.42, SHIP_R = 12;
+
+const cv = $('cv'), ctx = cv.getContext('2d');
+ctx.setTransform(2, 0, 0, 2, 0, 0);            // 2x 背板超采样
+
+/* ---------- 状态 ---------- */
+const S = {
+  state:'play',          // play | boom | over | paused(叠加标记 pausedFlag)
+  paused:false,
+  score:0, best:loadJSON(BEST_KEY, 0),
+  lives:3, wave:0, nextLifeAt:10000,
+  ship:null, boomT:0,
+  rocks:[], bullets:[], eBullets:[], ufo:null, fx:[],
+  fireCd:0, ufoT:10 + Math.random()*8, hyperCd:0, hyperT:0,
+  keys:{ left:false, right:false, thrust:false },
+  invuln:0,
+};
+let uid = 0;
+
+function wrap(o){ o.x = ((o.x % W) + W) % W; o.y = ((o.y % H) + H) % H; }
+function rockVerts(rand){
+  const n = 10 + Math.floor(rand() * 4), v = [];
+  for (let i = 0; i < n; i++) v.push(.68 + rand() * .58);
+  return v;
+}
+function makeRock(x, y, size, dx, dy, rand){
+  rand = rand || Math.random;
+  if (dx == null){ const sp = SPEED_OF[size][0] + rand() * (SPEED_OF[size][1] - SPEED_OF[size][0]); const a = rand() * Math.PI * 2; dx = Math.cos(a) * sp; dy = Math.sin(a) * sp; }
+  return { id:++uid, x, y, size, dx, dy, r:RADIUS[size], rot:rand() * 6.28, rotV:(rand() - .5) * 1.6, verts:rockVerts(rand) };
+}
+function splitRock(rock, idx){
+  const out = [];
+  for (let i = 0; i < 2; i++){
+    const ns = rock.size - 1;
+    if (ns < 1) continue;
+    const a = Math.random() * 6.28;
+    const sp = SPEED_OF[ns][0] + Math.random() * (SPEED_OF[ns][1] - SPEED_OF[ns][0]);
+    out.push(makeRock(rock.x, rock.y, ns, rock.dx + Math.cos(a) * sp, rock.dy + Math.sin(a) * sp));
+  }
+  return out;
+}
+
+/* ---------- 波次 ---------- */
+function startWave(w){
+  S.wave = w;
+  const n = Math.min(3 + w, 9);
+  const rand = mulberry32(w * 104729 + 7);
+  for (let i = 0; i < n; i++){
+    let x, y;
+    do { x = rand() * W; y = rand() * H; }
+    while (S.ship && Math.hypot(x - S.ship.x, y - S.ship.y) < 170);
+    const sp = (SPEED_OF[3][0] + rand() * (SPEED_OF[3][1] - SPEED_OF[3][0])) * (1 + (w - 1) * .07);
+    const a = rand() * 6.28;
+    S.rocks.push(makeRock(x, y, 3, Math.cos(a) * sp, Math.sin(a) * sp, rand));
+  }
+  updateHUD();
+}
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function startGame(){
+  S.state = 'play'; S.paused = false;
+  S.score = 0; S.lives = 3; S.nextLifeAt = 10000;
+  S.rocks = []; S.bullets = []; S.eBullets = []; S.ufo = null; S.fx = [];
+  S.waveBannerT = null;
+  S.ufoT = 9 + Math.random() * 8; S.hyperCd = 0; S.hyperT = 0; S.invuln = 0;
+  S.ship = { x:W/2, y:H/2, a:-Math.PI/2, vx:0, vy:0 };
+  $('veilOver').hidden = true;
+  startWave(1);
+  updateHUD();
+}
+
+/* ---------- 音色（方波街机） ---------- */
+let AC = null;
+function ac(){ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); return AC; }
+function beep(f, dur, type, g, delay){
+  if (!pref.sound) return;
+  try{
+    const a = ac(), t = a.currentTime + (delay || 0);
+    const o = a.createOscillator(), gn = a.createGain();
+    o.type = type || 'square'; o.frequency.value = f;
+    gn.gain.setValueAtTime(g || .06, t);
+    gn.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(gn); gn.connect(a.destination);
+    o.start(t); o.stop(t + dur + .02);
+  }catch{}
+}
+function noiseBurst(dur, g){
+  if (!pref.sound) return;
+  try{
+    const a = ac(), len = Math.floor(a.sampleRate * dur);
+    const buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = a.createBufferSource(); src.buffer = buf;
+    const gn = a.createGain(); gn.gain.value = g;
+    src.connect(gn); gn.connect(a.destination); src.start();
+  }catch{}
+}
+const sndFire = () => beep(880, .12, 'square', .05);
+const sndBang = size => beep([220, 160, 110][size - 1], .22, 'square', .07);
+const sndThrust = () => noiseBurst(.08, .035);
+const sndDie = () => { noiseBurst(.4, .12); beep(90, .5, 'sawtooth', .07); };
+const sndUfo = () => beep(760, .09, 'square', .045);        // 呼叫节拍里循环
+const sndLife = () => [660, 880, 1100].forEach((f, i) => beep(f, .14, 'square', .07, i * .11));
+const sndHyper = () => beep(1400, .18, 'sine', .06);
+
+let toastT = null;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* ---------- 得分 / 加命 ---------- */
+function addScore(n, x, y){
+  S.score += n;
+  if (S.score >= S.nextLifeAt){
+    S.lives++; S.nextLifeAt += 10000;
+    sndLife(); toast('每 10000 分加舰 · +1');
+  }
+  if (x != null) S.fx.push({ kind:'text', x, y, t:0, str:'+' + n });
+  if (S.score > S.best){ S.best = S.score; saveJSON(BEST_KEY, S.best); }
+  updateHUD();
+}
+
+/* ---------- 击碎 ---------- */
+function hitRock(rock, idx, bx, by){
+  S.rocks.splice(idx, 1);
+  const parts = splitRock(rock);
+  S.rocks.push(...parts);
+  addScore(SCORE_OF[rock.size], bx, by);
+  sndBang(rock.size);
+  for (let i = 0; i < 6; i++){
+    const a = Math.random() * 6.28;
+    S.fx.push({ kind:'shard', x:bx, y:by, vx:Math.cos(a) * (60 + Math.random() * 120), vy:Math.sin(a) * (60 + Math.random() * 120), t:0, len:3 + Math.random() * 7 });
+  }
+}
+function killShip(){
+  if (S.invuln > 0 || S.state !== 'play') return;
+  const sh = S.ship;
+  for (let i = 0; i < 12; i++){
+    const a = Math.random() * 6.28;
+    S.fx.push({ kind:'shard', x:sh.x, y:sh.y, vx:Math.cos(a) * (50 + Math.random() * 150), vy:Math.sin(a) * (50 + Math.random() * 150), t:0, len:4 + Math.random() * 9 });
+  }
+  sndDie();
+  S.lives--;
+  S.state = 'boom'; S.boomT = 0;
+  updateHUD();
+  if (S.lives <= 0){
+    setTimeout(() => {
+      S.state = 'over';
+      $('ovScore').textContent = S.score;
+      $('ovStats').textContent = `最高 ${S.best} · 第 ${S.wave} 波`;
+      $('veilOver').hidden = false;
+    }, 900);
+  }
+}
+
+/* ---------- 更新 ---------- */
+function update(dt){
+  if (S.paused || S.state === 'over') return;
+  const sh = S.ship;
+  // 舰
+  if (S.state === 'play' && sh){
+    if (S.hyperT > 0){
+      S.hyperT -= dt;
+    } else {
+      if (S.keys.left) sh.a -= SHIP_TURN * dt;
+      if (S.keys.right) sh.a += SHIP_TURN * dt;
+      if (S.keys.thrust){
+        sh.vx += Math.cos(sh.a) * SHIP_THRUST * dt;
+        sh.vy += Math.sin(sh.a) * SHIP_THRUST * dt;
+        if (Math.random() < dt * 22) S.fx.push({ kind:'puff', x:sh.x - Math.cos(sh.a) * 12, y:sh.y - Math.sin(sh.a) * 12, vx:-Math.cos(sh.a) * 90 + (Math.random()-.5)*40, vy:-Math.sin(sh.a) * 90 + (Math.random()-.5)*40, t:0 });
+        sndThrust();
+      }
+      const f = Math.max(0, 1 - FRICTION * dt);
+      sh.vx *= f; sh.vy *= f;
+      const sp = Math.hypot(sh.vx, sh.vy);
+      if (sp > 460){ sh.vx *= 460 / sp; sh.vy *= 460 / sp; }
+      sh.x += sh.vx * dt; sh.y += sh.vy * dt;
+      wrap(sh);
+      if (S.fireCd > 0) S.fireCd -= dt;
+      if (S.hyperCd > 0) S.hyperCd -= dt;
+    }
+    if (S.invuln > 0) S.invuln -= dt;
+  } else if (S.state === 'boom'){
+    S.boomT += dt;
+    if (S.boomT > 1){
+      if (S.lives > 0){
+        S.ship = { x:W/2, y:H/2, a:-Math.PI/2, vx:0, vy:0 };
+        S.invuln = 2.4; S.state = 'play';
+      }
+    }
+  }
+  // 石
+  for (const r of S.rocks){ r.x += r.dx * dt; r.y += r.dy * dt; r.rot += r.rotV * dt; wrap(r); }
+  // 我方弹
+  for (const b of S.bullets){ b.x += b.dx * dt; b.y += b.dy * dt; b.t += dt; wrap(b); }
+  S.bullets = S.bullets.filter(b => b.t < BULLET_LIFE);
+  // 敌弹
+  for (const b of S.eBullets){ b.x += b.dx * dt; b.y += b.dy * dt; b.t += dt; wrap(b); }
+  S.eBullets = S.eBullets.filter(b => b.t < BULLET_LIFE * 1.4);
+  // 飞碟
+  if (S.ufo){
+    const u = S.ufo;
+    u.x += u.dx * dt; u.y += u.dy * dt;
+    u.fireT -= dt;
+    if (u.fireT <= 0){
+      u.fireT = u.big ? 1.1 : .85;
+      let a;
+      if (u.big || !S.ship || S.state !== 'play') a = Math.PI / 2 * (Math.random() < .5 ? 1 : -1);
+      else {
+        a = Math.atan2(S.ship.y - u.y, S.ship.x - u.x) + (Math.random() - .5) * .5;
+      }
+      S.eBullets.push({ x:u.x, y:u.y, dx:Math.cos(a) * (u.big ? 260 : 330), dy:Math.sin(a) * (u.big ? 260 : 330), t:0 });
+      beep(u.big ? 300 : 420, .08, 'square', .05);
+    }
+    if ((u.dx < 0 && u.x < -40) || (u.dx > 0 && u.x > W + 40)) S.ufo = null;
+    else wrap(u);
+  } else if (S.state === 'play'){
+    S.ufoT -= dt;
+    if (S.ufoT <= 0){
+      spawnUfo(Math.random() < .72);   // 多为大碟
+      S.ufoT = 17 + Math.random() * 12;
+    }
+  } else if (S.ufo && S.state !== 'play'){ /* over 时停 */ }
+  // 碰撞：弹 × 石 / 弹 × 飞碟（两个独立循环，避免 splice 后索引移位误判）
+  for (let i = S.bullets.length - 1; i >= 0; i--){
+    const b = S.bullets[i];
+    let consumed = false;
+    for (let j = S.rocks.length - 1; j >= 0; j--){
+      const r = S.rocks[j];
+      if (Math.hypot(b.x - r.x, b.y - r.y) < r.r * .9){
+        S.bullets.splice(i, 1);
+        hitRock(r, j, b.x, b.y);
+        consumed = true;
+        break;
+      }
+    }
+    if (consumed) continue;
+    if (S.ufo && Math.hypot(b.x - S.ufo.x, b.y - S.ufo.y) < S.ufo.r + 4){
+      S.bullets.splice(i, 1);
+      addScore(S.ufo.big ? 200 : 1000, S.ufo.x, S.ufo.y);
+      for (let k = 0; k < 10; k++){
+        const a = Math.random() * 6.28;
+        S.fx.push({ kind:'shard', x:S.ufo.x, y:S.ufo.y, vx:Math.cos(a) * (70 + Math.random() * 130), vy:Math.sin(a) * (70 + Math.random() * 130), t:0, len:3 + Math.random() * 8 });
+      }
+      S.ufo = null;
+      beep(180, .3, 'square', .08);
+    }
+  }
+  // 石 × 舰
+  if (S.state === 'play' && sh && S.invuln <= 0 && S.hyperT <= 0){
+    for (const r of S.rocks)
+      if (Math.hypot(sh.x - r.x, sh.y - r.y) < r.r * .8 + SHIP_R){ killShip(); break; }
+    if (S.ufo && Math.hypot(sh.x - S.ufo.x, sh.y - S.ufo.y) < S.ufo.r + SHIP_R) killShip();
+    for (const b of S.eBullets)
+      if (Math.hypot(sh.x - b.x, sh.y - b.y) < SHIP_R + 3){ S.eBullets = S.eBullets.filter(x => x !== b); killShip(); break; }
+  }
+  // 波次清空
+  if (S.state === 'play' && S.rocks.length === 0 && !S.waveBannerT){
+    S.waveBannerT = 1.4;
+  }
+  if (S.waveBannerT != null){
+    S.waveBannerT -= dt;
+    if (S.waveBannerT <= 0){ S.waveBannerT = null; startWave(S.wave + 1); }
+  }
+  // 粒子
+  for (const f of S.fx){
+    f.t += dt;
+    if (f.kind === 'shard' || f.kind === 'puff'){ f.x += f.vx * dt; f.y += f.vy * dt; wrap(f); }
+  }
+  S.fx = S.fx.filter(f => f.kind === 'text' ? f.t < .9 : f.t < .7);
+}
+
+/* ---------- 渲染 ---------- */
+function phosphor(){ return document.documentElement.dataset.theme === 'light' ? { line:'#20342b', dim:'rgba(32,52,43,.35)' } : { line:'#c8ffe0', dim:'rgba(184,255,207,.38)' }; }
+function strokeGlow(path, width, color){
+  ctx.save();
+  ctx.strokeStyle = color || phosphor().line;
+  ctx.shadowColor = color || phosphor().line;
+  ctx.shadowBlur = 10; ctx.lineWidth = width * 2.6; ctx.globalAlpha = .3;
+  ctx.stroke(path);
+  ctx.shadowBlur = 0; ctx.lineWidth = width; ctx.globalAlpha = 1;
+  ctx.stroke(path);
+  ctx.restore();
+}
+function draw(){
+  const dark = document.documentElement.dataset.theme === 'dark';
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = dark ? '#060a08' : '#f4efe2';
+  ctx.fillRect(0, 0, W, H);
+  const P = phosphor();
+  // 星尘（仅暗）
+  if (dark){
+    ctx.fillStyle = 'rgba(200,255,224,.14)';
+    for (let i = 0; i < 42; i++){
+      const sx = (i * 137.5) % W, sy = (i * 91.7) % H;
+      ctx.fillRect(sx, sy, 1.3, 1.3);
+    }
+  }
+  // 石
+  for (const r of S.rocks){
+    const p = new Path2D();
+    const n = r.verts.length;
+    for (let i = 0; i <= n; i++){
+      const a = r.rot + (i % n) / n * 6.2832;
+      const rr = r.r * r.verts[i % n];
+      const x = r.x + Math.cos(a) * rr, y = r.y + Math.sin(a) * rr;
+      i === 0 ? p.moveTo(x, y) : p.lineTo(x, y);
+    }
+    strokeGlow(p, 1.7, P.line);
+  }
+  // 飞碟
+  if (S.ufo){
+    const u = S.ufo, p = new Path2D();
+    const s = u.big ? 1.6 : 1;
+    p.moveTo(u.x - 18*s, u.y); p.lineTo(u.x - 7*s, u.y - 8*s); p.lineTo(u.x + 7*s, u.y - 8*s); p.lineTo(u.x + 18*s, u.y);
+    p.lineTo(u.x + 7*s, u.y + 8*s); p.lineTo(u.x - 7*s, u.y + 8*s); p.closePath();
+    p.moveTo(u.x - 18*s, u.y); p.lineTo(u.x + 18*s, u.y);
+    strokeGlow(p, 1.7, P.line);
+  }
+  // 舰
+  if (S.state === 'play' && S.ship && !(S.invuln > 0 && Math.floor(S.invuln * 9) % 2 === 0)){
+    const sh = S.ship, p = new Path2D();
+    p.moveTo(sh.x + Math.cos(sh.a) * 15, sh.y + Math.sin(sh.a) * 15);
+    p.lineTo(sh.x + Math.cos(sh.a + 2.5) * 12, sh.y + Math.sin(sh.a + 2.5) * 12);
+    p.lineTo(sh.x + Math.cos(sh.a - 2.5) * 12, sh.y + Math.sin(sh.a - 2.5) * 12);
+    p.closePath();
+    strokeGlow(p, 1.8, P.line);
+    if (S.keys.thrust && Math.random() < .8){
+      const fp = new Path2D();
+      fp.moveTo(sh.x + Math.cos(sh.a + 2.2) * 10, sh.y + Math.sin(sh.a + 2.2) * 10);
+      fp.lineTo(sh.x - Math.cos(sh.a) * (14 + Math.random() * 7), sh.y - Math.sin(sh.a) * (14 + Math.random() * 7));
+      fp.lineTo(sh.x + Math.cos(sh.a - 2.2) * 10, sh.y + Math.sin(sh.a - 2.2) * 10);
+      ctx.save(); ctx.globalAlpha = .8; strokeGlow(fp, 1.3, dark ? '#ffd24a' : '#b2562a'); ctx.restore();
+    }
+  }
+  // 弹
+  ctx.save();
+  ctx.fillStyle = P.line;
+  ctx.shadowColor = P.line; ctx.shadowBlur = 6;
+  for (const b of S.bullets){ ctx.beginPath(); ctx.arc(b.x, b.y, 2.6, 0, 7); ctx.fill(); }
+  for (const b of S.eBullets){ ctx.beginPath(); ctx.arc(b.x, b.y, 2.4, 0, 7); ctx.fill(); }
+  ctx.restore();
+  // 粒子
+  ctx.save();
+  ctx.strokeStyle = P.line; ctx.lineWidth = 1.4; ctx.globalAlpha = .9;
+  for (const f of S.fx){
+    if (f.kind === 'shard'){
+      ctx.globalAlpha = Math.max(0, 1 - f.t * 1.5);
+      ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + f.len * 2, f.y + f.len); ctx.stroke();
+    } else if (f.kind === 'puff'){
+      ctx.globalAlpha = Math.max(0, .5 - f.t);
+      ctx.beginPath(); ctx.arc(f.x, f.y, 2, 0, 7); ctx.stroke();
+    } else if (f.kind === 'text'){
+      ctx.globalAlpha = Math.max(0, 1 - f.t * 1.2);
+      ctx.fillStyle = P.line; ctx.font = '12px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+      ctx.fillText(f.str, f.x + 10, f.y - 8);
+    }
+  }
+  ctx.restore();
+  // 横幅
+  if (S.waveBannerT != null){
+    ctx.save();
+    ctx.fillStyle = P.line; ctx.globalAlpha = Math.min(1, S.waveBannerT * 1.4);
+    ctx.font = '700 34px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+    ctx.textAlign = 'center';
+    ctx.fillText('WAVE ' + (S.wave + 1), W / 2, H / 2 - 40);
+    ctx.restore();
+  }
+  if (S.paused){
+    ctx.save();
+    ctx.fillStyle = P.line; ctx.font = '700 30px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+    ctx.textAlign = 'center'; ctx.fillText('PAUSED', W / 2, H / 2);
+    ctx.restore();
+  }
+}
+
+/* ---------- HUD ---------- */
+function updateHUD(){
+  $('stScore').textContent = S.score;
+  $('stBest').textContent = S.best;
+  $('stWave').textContent = Math.max(1, S.wave);
+  let h = '';
+  for (let i = 0; i < Math.min(S.lives, 8); i++)
+    h += `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2 L16 16 L10 12 L4 16 Z" stroke-linejoin="round"/></svg>`;
+  $('stLives').innerHTML = h || '—';
+}
+
+/* ---------- 输入 ---------- */
+window.addEventListener('keydown', e => {
+  if (e.repeat && e.key !== ' ') return;
+  switch (e.key){
+    case 'ArrowLeft': case 'a': case 'A': S.keys.left = true; e.preventDefault(); break;
+    case 'ArrowRight': case 'd': case 'D': S.keys.right = true; e.preventDefault(); break;
+    case 'ArrowUp': case 'w': case 'W': S.keys.thrust = true; e.preventDefault(); break;
+    case ' ': fire(); e.preventDefault(); break;
+    case 'h': case 'H': hyper(); break;
+    case 'p': case 'P': togglePause(); break;
+  }
+});
+window.addEventListener('keyup', e => {
+  switch (e.key){
+    case 'ArrowLeft': case 'a': case 'A': S.keys.left = false; break;
+    case 'ArrowRight': case 'd': case 'D': S.keys.right = false; break;
+    case 'ArrowUp': case 'w': case 'W': S.keys.thrust = false; break;
+  }
+});
+function fire(){
+  if (S.state !== 'play' || S.paused || S.hyperT > 0) return;
+  if (S.fireCd > 0 || S.bullets.length >= BULLET_MAX) return;
+  const sh = S.ship;
+  S.bullets.push({ x:sh.x + Math.cos(sh.a) * 16, y:sh.y + Math.sin(sh.a) * 16, dx:Math.cos(sh.a) * BULLET_SPEED + sh.vx * .6, dy:Math.sin(sh.a) * BULLET_SPEED + sh.vy * .6, t:0 });
+  S.fireCd = .16;
+  sndFire();
+}
+function hyper(){
+  if (S.state !== 'play' || S.paused || S.hyperCd > 0 || S.hyperT > 0) return;
+  S.hyperT = .45; S.hyperCd = 2.6;
+  S.ship.x = Math.random() * W; S.ship.y = Math.random() * H;
+  S.ship.vx = 0; S.ship.vy = 0;
+  sndHyper(); toast('超空间跳跃');
+}
+function togglePause(){
+  if (S.state === 'over') return;
+  S.paused = !S.paused;
+  $('btnPause').textContent = S.paused ? '继续' : '暂停';
+}
+$('btnPause').addEventListener('click', togglePause);
+$('btnNew').addEventListener('click', () => { startGame(); toast('重开航程'); });
+$('btnRetry').addEventListener('click', () => { $('veilOver').hidden = true; startGame(); });
+
+/* 触控舵盘 */
+function bindPad(id, on, off){
+  const el = $(id);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); on(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, () => off && off()));
+}
+bindPad('padL', () => S.keys.left = true, () => S.keys.left = false);
+bindPad('padR', () => S.keys.right = true, () => S.keys.right = false);
+bindPad('padT', () => S.keys.thrust = true, () => S.keys.thrust = false);
+bindPad('padF', () => fire(), null);
+
+/* ---------- 帮助 / 声音 / 布光 ---------- */
+$('btnHelp').addEventListener('click', () => { $('veilHelp').hidden = false; });
+$('btnHelpClose').addEventListener('click', () => { $('veilHelp').hidden = true; });
+$('veilHelp').addEventListener('click', e => { if (e.target === $('veilHelp')) $('veilHelp').hidden = true; });
+const sunPath = '<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>';
+const moonPath = '<path d="M20 13.5A7.8 7.8 0 0 1 10.5 4 7.8 7.8 0 1 0 20 13.5z"/>';
+function paintThemeBtn(){
+  $('btnTheme').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">${pref.theme === 'dark' ? sunPath : moonPath}</svg>`;
+}
+function paintSoundBtn(){
+  $('btnSound').innerHTML = pref.sound
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M16 9.8l5 4.4M21 9.8l-5 4.4"/></svg>';
+}
+$('btnTheme').addEventListener('click', () => {
+  pref.theme = pref.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = pref.theme;
+  saveJSON(PREF_KEY, pref); paintThemeBtn();
+});
+$('btnSound').addEventListener('click', () => {
+  pref.sound = !pref.sound; saveJSON(PREF_KEY, pref); paintSoundBtn();
+  if (pref.sound) beep(520, .06, 'square', .05);
+});
+
+/* ---------- 校准接口 ---------- */
+window.__rig = {
+  clearRocks(){ S.rocks = []; },
+  spawn(x, y, size, dx, dy){ const r = makeRock(x, y, size, dx || 0, dy || 0); S.rocks.push(r); return r; },
+  freeze(){ S.rocks.forEach(r => { r.dx = 0; r.dy = 0; }); if (S.ufo){ S.ufo.dx = 0; S.ufo.dy = 0; } },
+  shipPose(x, y, a){ S.ship.x = x; S.ship.y = y; S.ship.a = a; S.ship.vx = 0; S.ship.vy = 0; },
+  fire(){ fire(); },
+  hyper(){ hyper(); },
+  spawnUfo(big, dx){
+    const fromLeft = dx == null ? Math.random() < .5 : dx > 0;
+    S.ufo = { x:fromLeft ? -30 : W + 30, y:60 + Math.random() * 180, dx:dx == null ? (fromLeft ? 1 : -1) * (big ? 110 : 200) : dx, dy:0, r:big ? 24 : 15, big, fireT:.8 };
+    S.ufoT = 999; // 手动接管后停自动刷新
+  },
+  addScore(n){ S.score += n; if (S.score > S.best){ S.best = S.score; saveJSON(BEST_KEY, S.best); } updateHUD(); },
+  setInvuln(v){ S.invuln = v; },
+  setLives(n){ S.lives = n; updateHUD(); },
+  pause(v){ S.paused = v; $('btnPause').textContent = S.paused ? '继续' : '暂停'; },
+  rocks(){ return S.rocks.map(r => ({ x:r.x, y:r.y, size:r.size, r:r.r })); },
+  bullets(){ return S.bullets.map(b => ({ x:b.x, y:b.y })); },
+  ship(){ return S.ship ? { x:S.ship.x, y:S.ship.y, a:S.ship.a } : null; },
+  info(){ return { score:S.score, best:S.best, lives:S.lives, wave:S.wave, state:S.state, paused:S.paused, invuln:S.invuln, ufo:S.ufo ? { big:S.ufo.big, x:S.ufo.x } : null }; },
+  W, H,
+};
+
+/* ---------- 主循环 ---------- */
+let lastT = 0, ufoHum = 0;
+function frame(t){
+  try{
+    const dt = Math.min((t - lastT) / 1000, .05) || 0;
+    lastT = t;
+    update(dt);
+    draw();
+    if (S.ufo && pref.sound){
+      ufoHum += dt;
+      if (ufoHum > .28){ ufoHum = 0; sndUfo(); }
+    }
+  }catch(err){ console.warn('frame skipped:', err && err.message); }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- 启动 ---------- */
+document.documentElement.dataset.theme = pref.theme || 'dark';
+paintThemeBtn(); paintSoundBtn();
+startGame();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
