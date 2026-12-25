@@ -94,7 +94,7 @@ html[data-theme="light"] .vig{background:radial-gradient(115% 115% at 50% 45%, t
 }
 .pad:active{background:var(--line)}
 .pad.fire{width:84px; border-radius:50%; border-color:var(--accent); color:var(--accent)}
-@media (pointer:coarse){ .pads{display:flex} }
+@media (pointer:coarse), (max-width:640px){ .pads{display:flex} }
 @media (max-width:640px){ .pad{width:58px; height:58px} .pad.fire{width:76px} }
 
 footer{border-top:1px solid var(--line); padding:14px 24px 22px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:20px}
@@ -232,7 +232,7 @@ ctx.setTransform(2, 0, 0, 2, 0, 0);            // 2x 背板超采样
 /* ---------- 状态 ---------- */
 const S = {
   state:'play',          // play | boom | over | paused(叠加标记 pausedFlag)
-  paused:false,
+  paused:false, waveLock:false,
   score:0, best:loadJSON(BEST_KEY, 0),
   lives:3, wave:0, nextLifeAt:10000,
   ship:null, boomT:0,
@@ -488,8 +488,8 @@ function update(dt){
     for (const b of S.eBullets)
       if (Math.hypot(sh.x - b.x, sh.y - b.y) < SHIP_R + 3){ S.eBullets = S.eBullets.filter(x => x !== b); killShip(); break; }
   }
-  // 波次清空
-  if (S.state === 'play' && S.rocks.length === 0 && !S.waveBannerT){
+  // 波次清空（waveLock 供校准场景锁波）
+  if (S.state === 'play' && S.rocks.length === 0 && !S.waveBannerT && !S.waveLock){
     S.waveBannerT = 1.4;
   }
   if (S.waveBannerT != null){
@@ -702,15 +702,18 @@ window.__rig = {
   clearRocks(){ S.rocks = []; },
   spawn(x, y, size, dx, dy){ const r = makeRock(x, y, size, dx || 0, dy || 0); S.rocks.push(r); return r; },
   freeze(){ S.rocks.forEach(r => { r.dx = 0; r.dy = 0; }); if (S.ufo){ S.ufo.dx = 0; S.ufo.dy = 0; } },
+  move(idx, x, y){ if (S.rocks[idx]){ S.rocks[idx].x = x; S.rocks[idx].y = y; } },
   shipPose(x, y, a){ S.ship.x = x; S.ship.y = y; S.ship.a = a; S.ship.vx = 0; S.ship.vy = 0; },
   fire(){ fire(); },
   hyper(){ hyper(); },
-  spawnUfo(big, dx){
+  spawnUfo(big, dx, x, y){
     const fromLeft = dx == null ? Math.random() < .5 : dx > 0;
-    S.ufo = { x:fromLeft ? -30 : W + 30, y:60 + Math.random() * 180, dx:dx == null ? (fromLeft ? 1 : -1) * (big ? 110 : 200) : dx, dy:0, r:big ? 24 : 15, big, fireT:.8 };
+    S.ufo = { x:x == null ? (fromLeft ? -30 : W + 30) : x, y:y == null ? 60 + Math.random() * 180 : y, dx:dx == null ? (fromLeft ? 1 : -1) * (big ? 110 : 200) : dx, dy:0, r:big ? 24 : 15, big, fireT:.8 };
     S.ufoT = 999; // 手动接管后停自动刷新
   },
-  addScore(n){ S.score += n; if (S.score > S.best){ S.best = S.score; saveJSON(BEST_KEY, S.best); } updateHUD(); },
+  waveLock(v){ S.waveLock = v; },
+  clearEB(){ S.eBullets = []; },
+  addScore(n){ addScore(n); },
   setInvuln(v){ S.invuln = v; },
   setLives(n){ S.lives = n; updateHUD(); },
   pause(v){ S.paused = v; $('btnPause').textContent = S.paused ? '继续' : '暂停'; },
@@ -722,11 +725,11 @@ window.__rig = {
 };
 
 /* ---------- 主循环 ---------- */
-let lastT = 0, ufoHum = 0;
+let lastT = 0, ufoHum = 0, rafLast = 0;
 function frame(t){
   try{
     const dt = Math.min((t - lastT) / 1000, .05) || 0;
-    lastT = t;
+    lastT = t; rafLast = t;
     update(dt);
     draw();
     if (S.ufo && pref.sound){
@@ -736,6 +739,10 @@ function frame(t){
   }catch(err){ console.warn('frame skipped:', err && err.message); }
   requestAnimationFrame(frame);
 }
+// 无头/后台标签 rAF 停摆兜底：超过 120ms 没有新帧就由定时器驱动一帧
+setInterval(() => {
+  if (performance.now() - rafLast > 120) frame(performance.now());
+}, 32);
 
 /* ---------- 启动 ---------- */
 document.documentElement.dataset.theme = pref.theme || 'dark';
