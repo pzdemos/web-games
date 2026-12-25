@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>泡泡龙 · 琉璃窑 MURANO POP — 玻璃工坊 bubble shooter</title>
+<style>
+:root{
+  --hall:#131c1e; --hall2:#182427; --panel:#1d2b2f;
+  --ink:#e9e4d2; --ink2:#93a3a0; --ink3:#667572;
+  --line:rgba(233,228,210,.14); --line2:rgba(233,228,210,.32);
+  --furnace:#ff8a3d; --furnace2:#e06a1f;
+  --fs-1:2.1rem; --fs-2:1.15rem; --fs-3:1rem; --fs-4:.86rem; --fs-5:.74rem;
+  --sans:'Inter','HarmonyOS Sans SC','PingFang SC','MiSans','Microsoft YaHei',sans-serif;
+  --mono:'JetBrains Mono','SF Mono','Menlo',monospace;
+}
+html[data-theme="light"]{
+  --hall:#e8e2d4; --hall2:#dfd8c6; --panel:#f4efe2;
+  --ink:#2a2f30; --ink2:#5e6a67; --ink3:#8b9490;
+  --line:rgba(42,47,48,.16); --line2:rgba(42,47,48,.34);
+  --furnace:#e06a1f; --furnace2:#c25812;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--sans); color:var(--ink); background:var(--hall);
+  background-image:radial-gradient(900px 420px at 50% -80px, rgba(255,138,61,.1), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 4px);
+  min-height:100vh; line-height:1.7; font-size:var(--fs-4);
+}
+button{font-family:inherit; color:inherit; background:none; border:none; cursor:pointer}
+button:focus-visible{outline:2px solid var(--furnace); outline-offset:2px}
+
+header{
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  padding:14px 24px 10px; border-bottom:1px solid var(--line);
+}
+.brand{display:flex; align-items:center; gap:13px; min-width:0}
+.brand svg{flex:none}
+.brand h1{font-size:var(--fs-1); font-weight:800; letter-spacing:.03em; line-height:1.15}
+.brand .sub{font-size:var(--fs-5); color:var(--ink2); letter-spacing:.26em; margin-top:1px}
+.ctrl{display:flex; gap:8px}
+.ctrl button{
+  width:40px; height:40px; border:1px solid var(--line2); border-radius:8px;
+  display:flex; align-items:center; justify-content:center; background:var(--panel);
+  transition:transform .15s;
+}
+.ctrl button:active{transform:translateY(1px)}
+.ctrl svg{width:20px; height:20px}
+
+main{max-width:760px; margin:0 auto; padding:16px 14px 26px}
+
+/* ---------- 计分横梁 ---------- */
+.hud{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  background:var(--panel); border:1px solid var(--line); border-radius:12px;
+  padding:10px 16px; margin-bottom:12px; flex-wrap:wrap;
+}
+.hud .stat{display:flex; flex-direction:column; line-height:1.35}
+.hud .k{font-size:var(--fs-5); color:var(--ink2); letter-spacing:.2em}
+.hud .v{font-family:var(--mono); font-size:var(--fs-2); font-weight:700; font-variant-numeric:tabular-nums}
+.hud .v.acc{color:var(--furnace)}
+.pips{display:flex; gap:5px; align-items:center}
+.pip{width:10px; height:16px; border-radius:3px; background:var(--hall2); border:1px solid var(--line2)}
+.pip.on{background:var(--furnace); border-color:var(--furnace2)}
+.swapwrap{display:flex; align-items:center; gap:9px}
+.swapwrap .k{font-size:var(--fs-5); color:var(--ink2); letter-spacing:.2em}
+#btnSwap{
+  width:44px; height:44px; border-radius:50%; border:1px dashed var(--line2);
+  display:flex; align-items:center; justify-content:center; padding:0;
+}
+#btnSwap canvas{width:34px; height:34px; display:block}
+#btnSwap:hover{border-color:var(--furnace)}
+
+/* ---------- 窑台 ---------- */
+.stage{
+  position:relative; max-width:480px; margin:0 auto;
+  border-radius:14px; overflow:hidden;
+  border:10px solid transparent;
+  border-image:linear-gradient(160deg, #6e4326, #35211400 60%, #6e4326) 1;
+  box-shadow:0 4px 22px rgba(0,0,0,.35);
+}
+html[data-theme="light"] .stage{box-shadow:0 4px 18px rgba(90,60,30,.25)}
+#cv{display:block; width:100%; height:auto; touch-action:none; user-select:none; -webkit-user-select:none; cursor:crosshair}
+.tips{max-width:480px; margin:10px auto 0; text-align:center; font-size:var(--fs-5); color:var(--ink2); letter-spacing:.08em}
+
+footer{border-top:1px solid var(--line); padding:14px 24px 22px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:20px}
+footer p{font-size:var(--fs-5); color:var(--ink3); letter-spacing:.1em}
+footer a{color:var(--ink2); text-decoration:underline; text-underline-offset:3px}
+
+/* ---------- 遮罩 ---------- */
+.veil{position:fixed; inset:0; background:rgba(6,10,12,.66); display:flex; align-items:center; justify-content:center; z-index:40; padding:18px}
+.veil[hidden]{display:none}
+.panel{
+  background:var(--panel); border:1px solid var(--line2); border-radius:14px;
+  padding:24px 30px; max-width:420px; width:100%; text-align:center; position:relative;
+  box-shadow:0 10px 34px rgba(0,0,0,.4); animation:pop .26s cubic-bezier(.2,.9,.3,1);
+}
+@keyframes pop{from{transform:translateY(14px) scale(.97); opacity:0}}
+.panel h2{font-size:var(--fs-1); letter-spacing:.12em; line-height:1.25}
+.panel .cap{font-size:var(--fs-5); color:var(--ink2); letter-spacing:.3em; margin-top:4px}
+.panel .big{font-family:var(--mono); font-size:2.2rem; font-weight:800; color:var(--furnace); margin:12px 0 4px; font-variant-numeric:tabular-nums}
+.panel .rstats{font-size:var(--fs-4); color:var(--ink2); margin-bottom:16px; letter-spacing:.06em}
+.rbtns{display:flex; gap:10px; justify-content:center}
+.rbtns button{padding:9px 20px; border-radius:8px; font-size:var(--fs-4); letter-spacing:.16em; border:1px solid var(--line2)}
+.rbtns button.pri{background:var(--furnace); border-color:var(--furnace2); color:#fff}
+.help-body{text-align:left; font-size:var(--fs-4); line-height:1.95; margin-top:10px}
+.help-body b{color:var(--furnace); font-weight:700}
+
+#toast{
+  position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(8px);
+  background:var(--ink); color:var(--hall); font-size:var(--fs-4); letter-spacing:.1em;
+  padding:9px 20px; border-radius:8px; opacity:0; pointer-events:none; z-index:60;
+  transition:opacity .25s, transform .25s;
+}
+#toast.show{opacity:.96; transform:translateX(-50%) translateY(0)}
+
+@media (max-width:560px){
+  header{padding:12px 14px 8px; flex-wrap:wrap; gap:8px}
+  .brand h1{font-size:1.4rem; white-space:nowrap}
+  .brand svg{display:none}
+  .ctrl{margin-left:auto}
+  main{padding:12px 10px 20px}
+  .hud{padding:8px 12px; gap:8px}
+  .hud .v{font-size:1.05rem}
+  .stage{border-width:6px}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none!important; transition:none!important} }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+      <circle cx="15" cy="17" r="10" fill="#3fae9e"/><circle cx="11" cy="13" r="3" fill="#bff2e9" opacity=".85"/>
+      <circle cx="30" cy="26" r="8" fill="#ff8a3d"/><circle cx="27" cy="23" r="2.4" fill="#ffd9b3" opacity=".85"/>
+    </svg>
+    <div>
+      <h1>泡泡龙 · 琉璃窑</h1>
+      <div class="sub">MURANO POP · 三颗同色即碎</div>
+    </div>
+  </div>
+  <div class="ctrl">
+    <button id="btnHelp" title="玩法" aria-label="玩法说明">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.2 2.4c-.8.3-.8 1-.8 1.6"/><circle cx="12" cy="16.6" r=".4" fill="currentColor"/></svg>
+    </button>
+    <button id="btnSound" title="声音" aria-label="声音开关"></button>
+    <button id="btnTheme" title="布光" aria-label="夜窑与日窑切换"></button>
+  </div>
+</header>
+
+<main>
+  <div class="hud">
+    <div class="stat"><span class="k">得分</span><span class="v acc" id="stScore">0</span></div>
+    <div class="stat"><span class="k">最高</span><span class="v" id="stBest">0</span></div>
+    <div class="stat"><span class="k">窑次</span><span class="v" id="stLevel">1</span></div>
+    <div class="stat"><span class="k">压行砝码</span><div class="pips" id="pips"></div></div>
+    <div class="swapwrap">
+      <span class="k">换珠</span>
+      <button id="btnSwap" title="与下一颗互换" aria-label="与下一颗互换"><canvas id="nextCv" width="34" height="34"></canvas></button>
+    </div>
+  </div>
+
+  <div class="stage"><canvas id="cv" width="960" height="1280"></canvas></div>
+  <p class="tips">拖拽瞄准松手发射 · 或 ←→ 调角空格发射 · 点「换珠」与下一颗互换 · 每八发窑口压下一行</p>
+</main>
+
+<footer>
+  <p>同色三颗相连即碎，失根的泡泡坠落；全程本地渲染，无上传。</p>
+  <p><a href="https://games.haoaiganfan.top" target="_blank" rel="noopener">游戏厅</a> · 琉璃窑出品</p>
+</footer>
+
+<div class="veil" id="veilClear" hidden>
+  <div class="panel">
+    <h2>一窑清空</h2>
+    <div class="cap">LEVEL CLEAR</div>
+    <div class="big" id="clBonus">+1000</div>
+    <div class="rstats" id="clStats"></div>
+    <div class="rbtns"><button id="btnNextLevel" class="pri">开下一窑</button></div>
+  </div>
+</div>
+
+<div class="veil" id="veilOver" hidden>
+  <div class="panel">
+    <h2>泡到界线了</h2>
+    <div class="cap">GAME OVER</div>
+    <div class="big" id="ovScore">0</div>
+    <div class="rstats" id="ovStats"></div>
+    <div class="rbtns">
+      <button id="btnRetry" class="pri">再开一窑</button>
+    </div>
+  </div>
+</div>
+
+<div class="veil" id="veilHelp" hidden>
+  <div class="panel">
+    <h2>窑工手册</h2>
+    <div class="cap">MURANO POP · 玩法</div>
+    <div class="help-body">
+      <p>从窑口射出<b>玻璃珠</b>，粘上泡壁后，<b>同色三颗及以上</b>相连即碎；碎后失去与窑顶相连的「无根珠」整批坠落（坠珠分更高）。</p>
+      <p style="margin-top:8px">拖拽屏幕瞄准（虚线带一次弹墙预示），松手发射；也可 ←→ 调角、空格发射。点右上方「换珠」可把当前珠与下一颗互换。每发射八发，窑口<b>压下一行新珠</b>——珠堆触到红色界线即收窑。</p>
+    </div>
+    <div class="rbtns"><button id="btnHelpClose" class="pri">开烧</button></div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const BEST_KEY = 'murano.best', PREF_KEY = 'murano.pref';
+function loadJSON(k, fb){ try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; }catch{ return fb; } }
+function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
+let pref = loadJSON(PREF_KEY, { theme:'dark', sound:true });
+
+/* ---------- 几何常量 ---------- */
+const R = 20;                       // 珠半径（逻辑坐标）
+const W = 480, H = 640;
+const COLS_EVEN = 12, COLS_ODD = 11;
+const ROWS = 17;                    // 总行容量
+const DANGER_ROW = 15;              // 触此行即收窑
+const INJECT_EVERY = 8;
+const SQ3 = Math.sqrt(3);
+const rowY = r => R + r * R * SQ3;
+const rowCols = r => r % 2 === 0 ? COLS_EVEN : COLS_ODD;
+const rowX = (r, c) => R + c * 2 * R + (r % 2 ? R : 0);
+function neighborsOf(r, c){
+  const out = [];
+  const push = (rr, cc) => { if (rr >= 0 && rr < ROWS && cc >= 0 && cc < rowCols(rr)) out.push([rr, cc]); };
+  push(r, c - 1); push(r, c + 1);
+  if (r % 2 === 0){ push(r - 1, c - 1); push(r - 1, c); push(r + 1, c - 1); push(r + 1, c); }
+  else { push(r - 1, c); push(r - 1, c + 1); push(r + 1, c); push(r + 1, c + 1); }
+  return out;
+}
+
+/* ---------- 玻璃色板 ---------- */
+const GLASS = [
+  { name:'翠', body:'#3fae9e', deep:'#22756a', hi:'#c8f4ea' },
+  { name:'绯', body:'#e05a5a', deep:'#93393c', hi:'#ffd0cb' },
+  { name:'琥', body:'#f0a03c', deep:'#a86a18', hi:'#ffe6bd' },
+  { name:'黛', body:'#4f7fd9', deep:'#2d5296', hi:'#cfe0ff' },
+  { name:'紫', body:'#9a6cd0', deep:'#5e3f8e', hi:'#e6d4ff' },
+  { name:'霜', body:'#d8dde2', deep:'#8f9aa3', hi:'#ffffff' },
+];
+
+/* ---------- 种子随机 ---------- */
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------- 状态 ---------- */
+const S = {
+  grid: [],            // grid[r][c] = 色号 | null
+  level: 1, score: 0, best: loadJSON(BEST_KEY, 0),
+  state: 'aim',        // aim | fly | over | clear | idle
+  cur: 0, next: 1,
+  shotsLeft: INJECT_EVERY,
+  aimAngle: 0,         // 自竖直起算弧度，正为向右
+  shot: null,          // {x,y,dx,dy,color}
+  fx: [],              // 视觉粒子 {x,y,vx,vy,r,color,t,kind}
+  guide: [],
+  aiming: false,
+  palette: [],
+};
+const cv = $('cv'), ctx = cv.getContext('2d');
+ctx.setTransform(2, 0, 0, 2, 0, 0);   // 960x1280 背板按 2x 超采样绘制 480x640 逻辑坐标
+
+/* ---------- 音色 ---------- */
+let AC = null;
+function ac(){ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); return AC; }
+function beep(f, dur, type, g, delay){
+  if (!pref.sound) return;
+  try{
+    const a = ac(), t = a.currentTime + (delay || 0);
+    const o = a.createOscillator(), gn = a.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    gn.gain.setValueAtTime(g || .1, t);
+    gn.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(gn); gn.connect(a.destination);
+    o.start(t); o.stop(t + dur + .02);
+  }catch{}
+}
+function noiseBurst(dur, freq, g){
+  if (!pref.sound) return;
+  try{
+    const a = ac(), len = Math.floor(a.sampleRate * dur);
+    const buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = a.createBufferSource(); src.buffer = buf;
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq;
+    const gn = a.createGain(); gn.gain.value = g;
+    src.connect(bp); bp.connect(gn); gn.connect(a.destination); src.start();
+  }catch{}
+}
+const sndShot  = () => noiseBurst(.08, 1800, .05);
+const sndStick = () => beep(190, .06, 'triangle', .1);
+const sndPop   = n => { for (let i = 0; i < Math.min(n, 6); i++) beep(560 + i * 90 + n * 30, .12, 'sine', .09, i * .05); };
+const sndDrop  = () => { beep(150, .12, 'triangle', .08); noiseBurst(.1, 500, .05); };
+const sndClear = () => [523, 659, 784, 1046].forEach((f, i) => beep(f, .2, 'sine', .1, i * .12));
+const sndOver  = () => [392, 311, 262].forEach((f, i) => beep(f, .25, 'triangle', .09, i * .18));
+
+/* ---------- 关卡装配 ---------- */
+function paletteFromGrid(){
+  const set = new Set();
+  for (const row of S.grid) for (const c of row) if (c != null) set.add(c);
+  return [...set];
+}
+function pickColor(rand){
+  const pal = S.palette.length ? S.palette : [0, 1, 2, 3, 4, 5];
+  return pal[Math.floor(rand() * pal.length) % pal.length];
+}
+function startLevel(lv){
+  S.level = lv;
+  const rand = mulberry32(lv * 7919 + 13);
+  const rows = 5 + Math.min(lv - 1, 2);
+  S.grid = [];
+  for (let r = 0; r < ROWS; r++){
+    const row = new Array(rowCols(r)).fill(null);
+    if (r < rows) for (let c = 0; c < rowCols(r); c++) row[c] = Math.floor(rand() * 6) % 6;
+    S.grid.push(row);
+  }
+  S.palette = paletteFromGrid();
+  S.cur = Math.floor(rand() * S.palette.length) % S.palette.length;
+  S.next = Math.floor(rand() * S.palette.length) % S.palette.length;
+  S.shotsLeft = INJECT_EVERY;
+  S.shot = null; S.fx = []; S.state = 'aim'; S.aimAngle = 0;
+  S.score = lv === 1 ? 0 : S.score;
+  $('veilClear').hidden = true; $('veilOver').hidden = true;
+  updateHUD();
+}
+function drawOrb(c2, x, y, r, colorId, alpha){
+  const g = GLASS[colorId];
+  c2.save();
+  if (alpha != null) c2.globalAlpha = alpha;
+  const grad = c2.createRadialGradient(x - r * .4, y - r * .45, r * .18, x, y, r);
+  grad.addColorStop(0, g.hi); grad.addColorStop(.42, g.body); grad.addColorStop(1, g.deep);
+  c2.fillStyle = grad;
+  c2.beginPath(); c2.arc(x, y, r, 0, 7); c2.fill();
+  c2.fillStyle = 'rgba(255,255,255,.85)';
+  c2.beginPath(); c2.ellipse(x - r * .34, y - r * .4, r * .18, r * .11, -.6, 0, 7); c2.fill();
+  c2.strokeStyle = 'rgba(0,0,0,.22)'; c2.lineWidth = 1;
+  c2.beginPath(); c2.arc(x, y, r - .5, 0, 7); c2.stroke();
+  c2.restore();
+}
+
+/* ---------- 发射与吸附 ---------- */
+function tryShoot(){
+  if (S.state !== 'aim') return;
+  const lx = W / 2, ly = H - R - 8;
+  const a = S.aimAngle;
+  S.shot = { x:lx, y:ly, dx:Math.sin(a), dy:-Math.cos(a), color:S.cur };
+  S.state = 'fly';
+  S.cur = S.next;
+  S.next = pickColor(Math.random);
+  S.shotsLeft--;
+  sndShot();
+  updateHUD();
+}
+function landShot(){
+  const s = S.shot; S.shot = null;
+  // 找吸附格：优先命中泡的邻格，其次天顶行
+  let best = null, bestD = 1e9;
+  if (s.hit){
+    for (const [r, c] of neighborsOf(s.hit[0], s.hit[1])){
+      if (S.grid[r][c] != null) continue;
+      const d = (rowX(r, c) - s.x) ** 2 + (rowY(r) - s.y) ** 2;
+      if (d < bestD){ bestD = d; best = [r, c]; }
+    }
+  } else {
+    const c = Math.max(0, Math.min(COLS_EVEN - 1, Math.round((s.x - R) / (2 * R))));
+    if (S.grid[0][c] == null) best = [0, c];
+    else {
+      for (let cc = 0; cc < COLS_EVEN && best == null; cc++) if (S.grid[0][cc] == null) best = [0, cc];
+    }
+  }
+  if (!best){
+    // 天顶行全满时兜底：扫全盘找离落点最近的空格
+    let bd = 1e9;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < rowCols(r); c++){
+      if (S.grid[r][c] != null) continue;
+      const d = (rowX(r, c) - s.x) ** 2 + (rowY(r) - s.y) ** 2;
+      if (d < bd){ bd = d; best = [r, c]; }
+    }
+  }
+  if (!best){ S.state = 'aim'; return; }
+  const [r, c] = best;
+  S.grid[r][c] = s.color;
+  sndStick();
+  resolveAt(r, c);
+}
+function resolveAt(r, c){
+  // 同色成组
+  const color = S.grid[r][c];
+  const seen = new Set([r + ',' + c]);
+  const stack = [[r, c]], group = [[r, c]];
+  while (stack.length){
+    const [cr, cc] = stack.pop();
+    for (const [nr, nc] of neighborsOf(cr, cc)){
+      const k = nr + ',' + nc;
+      if (seen.has(k) || S.grid[nr][nc] !== color) continue;
+      seen.add(k); stack.push([nr, nc]); group.push([nr, nc]);
+    }
+  }
+  let popped = 0, dropped = 0;
+  if (group.length >= 3){
+    for (const [gr, gc] of group){
+      S.grid[gr][gc] = null;
+      S.fx.push({ x:rowX(gr, gc), y:rowY(gr), r:R, color, t:0, kind:'pop' });
+      popped++;
+    }
+    S.score += 10 * popped;
+    sndPop(popped);
+    sparkle(group.map(([gr, gc]) => [rowX(gr, gc), rowY(gr)]), color);
+  }
+  // 失根坠落
+  dropped = dropFloating();
+  if (dropped){ S.score += 20 * dropped; sndDrop(); }
+  // 压行
+  if (S.shotsLeft <= 0) injectRow();
+  // 清窑 / 收窑
+  if (paletteFromGrid().length === 0){
+    S.score += 1000;
+    S.state = 'clear';
+    $('clBonus').textContent = '+1000';
+    $('clStats').textContent = `第 ${S.level} 窑清空 · 剩余砝码 ${S.shotsLeft}`;
+    if (S.score > S.best){ S.best = S.score; saveJSON(BEST_KEY, S.best); }
+    $('veilClear').hidden = false;
+    sndClear();
+  } else if (overCheck()){
+    S.state = 'over';
+    if (S.score > S.best){ S.best = S.score; saveJSON(BEST_KEY, S.best); }
+    $('ovScore').textContent = S.score;
+    $('ovStats').textContent = `最高 ${S.best} · 第 ${S.level} 窑`;
+    $('veilOver').hidden = false;
+    sndOver();
+  } else {
+    S.state = 'aim';
+  }
+  // 补珠色板
+  S.palette = paletteFromGrid();
+  if (S.palette.length){
+    if (!S.palette.includes(S.cur)) S.cur = S.palette[Math.floor(Math.random() * S.palette.length)];
+    if (!S.palette.includes(S.next)) S.next = S.palette[Math.floor(Math.random() * S.palette.length)];
+  }
+  updateHUD();
+}
+function dropFloating(){
+  const reach = new Set();
+  const stack = [];
+  for (let c = 0; c < COLS_EVEN; c++) if (S.grid[0][c] != null){ reach.add('0,' + c); stack.push([0, c]); }
+  while (stack.length){
+    const [r, c] = stack.pop();
+    for (const [nr, nc] of neighborsOf(r, c)){
+      const k = nr + ',' + nc;
+      if (reach.has(k) || S.grid[nr][nc] == null) continue;
+      reach.add(k); stack.push([nr, nc]);
+    }
+  }
+  let n = 0;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < rowCols(r); c++){
+    if (S.grid[r][c] == null || reach.has(r + ',' + c)) continue;
+    S.fx.push({ x:rowX(r, c), y:rowY(r), vx:(Math.random() - .5) * 40, vy:0, r:R, color:S.grid[r][c], t:0, kind:'fall' });
+    S.grid[r][c] = null;
+    n++;
+  }
+  return n;
+}
+function injectRow(){
+  for (let r = ROWS - 1; r > 0; r--) S.grid[r] = S.grid[r - 1];
+  const rand = mulberry32(Date.now() % 100000 + S.level);
+  const row = new Array(COLS_EVEN).fill(null);
+  for (let c = 0; c < COLS_EVEN; c++) row[c] = pickColor(rand);
+  S.grid[0] = row;
+  S.shotsLeft = INJECT_EVERY;
+  S.palette = paletteFromGrid();
+}
+function overCheck(){
+  for (let r = DANGER_ROW; r < ROWS; r++)
+    for (let c = 0; c < rowCols(r); c++)
+      if (S.grid[r][c] != null) return true;
+  return false;
+}
+function sparkle(points, colorId){
+  for (const [x, y] of points){
+    for (let i = 0; i < 4; i++){
+      const a = Math.random() * 6.28, sp = 40 + Math.random() * 90;
+      S.fx.push({ x, y, vx:Math.cos(a) * sp, vy:Math.sin(a) * sp - 30, r:2 + Math.random() * 2.5, color:colorId, t:0, kind:'spark' });
+    }
+  }
+}
+
+/* ---------- 瞄准预示 ---------- */
+function computeGuide(){
+  const lx = W / 2, ly = H - R - 8;
+  let x = lx, y = ly, dx = Math.sin(S.aimAngle), dy = -Math.cos(S.aimAngle);
+  const pts = [[x, y]];
+  let bounces = 0;
+  for (let step = 0; step < 500; step++){
+    x += dx * 7; y += dy * 7;
+    if (x < R){ x = 2 * R - x; dx = -dx; bounces++; }
+    if (x > W - R){ x = 2 * (W - R) - x; dx = -dx; bounces++; }
+    if (y <= R) { pts.push([x, Math.max(y, R)]); break; }
+    let hit = false;
+    for (let r = 0; r < ROWS && !hit; r++){
+      for (let c = 0; c < rowCols(r); c++){
+        if (S.grid[r][c] == null) continue;
+        const ddx = x - rowX(r, c), ddy = y - rowY(r);
+        if (ddx * ddx + ddy * ddy < (2 * R) * (2 * R) * .82){ hit = true; break; }
+      }
+    }
+    if (hit){ pts.push([x, y]); break; }
+    if (step % 4 === 0) pts.push([x, y]);
+    if (bounces > 3) break;
+  }
+  S.guide = pts;
+}
+
+/* ---------- 渲染 ---------- */
+function draw(dt){
+  // 窑膛背景
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  if (document.documentElement.dataset.theme === 'dark'){
+    bg.addColorStop(0, '#1a2629'); bg.addColorStop(.72, '#203034'); bg.addColorStop(1, '#33241a');
+  } else {
+    bg.addColorStop(0, '#dfe6e2'); bg.addColorStop(.72, '#d8e0da'); bg.addColorStop(1, '#e8d4b8');
+  }
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // 窑口拱
+  ctx.strokeStyle = 'rgba(255,138,61,.32)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(W / 2, H + 66, 150, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+  // 天顶梁
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, 0, W, 6);
+  // 界线
+  const dy = rowY(DANGER_ROW) - R;
+  ctx.strokeStyle = 'rgba(224,90,90,.75)'; ctx.lineWidth = 1.6;
+  ctx.setLineDash([9, 7]);
+  ctx.beginPath(); ctx.moveTo(6, dy); ctx.lineTo(W - 6, dy); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(224,90,90,.85)'; ctx.font = '10px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+  ctx.fillText('界 LINE', W - 58, dy - 5);
+  // 瞄准虚线
+  if (S.state === 'aim'){
+    computeGuide();
+    ctx.fillStyle = 'rgba(233,228,210,.5)';
+    for (let i = 1; i < S.guide.length; i++){
+      const [gx, gy] = S.guide[i];
+      ctx.beginPath(); ctx.arc(gx, gy, 2.4, 0, 7); ctx.fill();
+    }
+  }
+  // 泡
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < rowCols(r); c++){
+    const col = S.grid[r][c];
+    if (col == null) continue;
+    drawOrb(ctx, rowX(r, c), rowY(r), R - .6, col);
+  }
+  // 飞行珠
+  if (S.shot) drawOrb(ctx, S.shot.x, S.shot.y, R, S.shot.color);
+  // 粒子
+  for (const f of S.fx){
+    if (f.kind === 'pop') drawOrb(ctx, f.x, f.y, R * (1 - f.t * 2.4), f.color, Math.max(0, 1 - f.t * 3));
+    else if (f.kind === 'fall') drawOrb(ctx, f.x, f.y, R * .96, f.color, Math.max(0, 1 - f.t));
+    else {
+      const g = GLASS[f.color];
+      ctx.globalAlpha = Math.max(0, 1 - f.t * 1.6);
+      ctx.fillStyle = g.hi;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+  // 窑口发射器
+  const lx = W / 2, ly = H - R - 8;
+  ctx.strokeStyle = 'rgba(233,228,210,.4)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(lx - 26, H - 4); ctx.lineTo(lx - 12, ly); ctx.moveTo(lx + 26, H - 4); ctx.lineTo(lx + 12, ly); ctx.stroke();
+  drawOrb(ctx, lx, ly, R, S.cur);
+  ctx.strokeStyle = 'rgba(255,138,61,.8)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(lx, ly, R + 4, 0, 7); ctx.stroke();
+}
+
+/* ---------- 主循环 ---------- */
+let lastT = 0;
+function frame(t){
+  const dt = Math.min((t - lastT) / 1000, .05) || 0;
+  lastT = t;
+  if (S.state === 'fly' && S.shot){
+    const s = S.shot;
+    s.x += s.dx * 800 * dt; s.y += s.dy * 800 * dt;
+    if (s.x < R){ s.x = 2 * R - s.x; s.dx = -s.dx; }
+    if (s.x > W - R){ s.x = 2 * (W - R) - s.x; s.dx = -s.dx; }
+    if (s.y <= R){ s.hit = null; landShot(); }
+    else {
+      s.hit = null;
+      outer:
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < rowCols(r); c++){
+        if (S.grid[r][c] == null) continue;
+        const ddx = s.x - rowX(r, c), ddy = s.y - rowY(r);
+        if (ddx * ddx + ddy * ddy < (2 * R) * (2 * R) * .82){ s.hit = [r, c]; break outer; }
+      }
+      if (s.hit) landShot();
+      else if (s.y < -R * 2){ S.shot = null; S.state = 'aim'; }
+    }
+  }
+  for (const f of S.fx){
+    f.t += dt;
+    if (f.kind === 'fall'){ f.vy += 900 * dt; f.y += f.vy * dt; f.x += (f.vx || 0) * dt; }
+    else { f.x += (f.vx || 0) * dt; f.y += (f.vy || 0) * dt; }
+  }
+  S.fx = S.fx.filter(f => f.kind === 'spark' ? f.t < .7 : f.t < .5);
+  draw(dt);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- 输入 ---------- */
+function ptToLogical(e){
+  const rect = cv.getBoundingClientRect();
+  return { x:(e.clientX - rect.left) * W / rect.width, y:(e.clientY - rect.top) * H / rect.height };
+}
+function aimFromPointer(p){
+  const lx = W / 2, ly = H - R - 8;
+  const dx = p.x - lx, dyy = ly - p.y;
+  if (dyy <= 4) return;
+  let a = Math.atan2(dx, dyy);
+  a = Math.max(-1.36, Math.min(1.36, a));
+  S.aimAngle = a;
+}
+let pointerDown = false, firedThisDrag = false;
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (S.state !== 'aim') return;
+  pointerDown = true; firedThisDrag = false;
+  aimFromPointer(ptToLogical(e));
+  try{ cv.setPointerCapture(e.pointerId); }catch{}
+});
+cv.addEventListener('pointermove', e => {
+  if (!pointerDown || S.state !== 'aim') return;
+  aimFromPointer(ptToLogical(e));
+});
+cv.addEventListener('pointerup', e => {
+  if (!pointerDown) return;
+  pointerDown = false;
+  if (S.state === 'aim' && !firedThisDrag){ tryShoot(); firedThisDrag = true; }
+});
+cv.addEventListener('pointercancel', () => { pointerDown = false; });
+window.addEventListener('keydown', e => {
+  if (S.state !== 'aim') return;
+  if (e.key === 'ArrowLeft'){ S.aimAngle = Math.max(-1.36, S.aimAngle - .06); e.preventDefault(); }
+  else if (e.key === 'ArrowRight'){ S.aimAngle = Math.min(1.36, S.aimAngle + .06); e.preventDefault(); }
+  else if (e.key === ' ' || e.key === 'Enter'){ tryShoot(); e.preventDefault(); }
+});
+
+/* ---------- HUD / 面板 ---------- */
+let toastT = null;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800);
+}
+function updateHUD(){
+  $('stScore').textContent = S.score;
+  $('stBest').textContent = S.best;
+  $('stLevel').textContent = S.level;
+  let pips = '';
+  for (let i = 0; i < INJECT_EVERY; i++) pips += `<span class="pip${i < S.shotsLeft ? ' on' : ''}"></span>`;
+  $('pips').innerHTML = pips;
+  drawNext();
+}
+function drawNext(){
+  const c2 = $('nextCv').getContext('2d');
+  c2.clearRect(0, 0, 34, 34);
+  drawOrb(c2, 17, 17, 14, S.next);
+}
+$('btnSwap').addEventListener('click', () => {
+  if (S.state !== 'aim'){ toast('飞行中不能换珠'); return; }
+  const t = S.cur; S.cur = S.next; S.next = t;
+  beep(430, .06, 'sine', .08);
+  updateHUD(); toast('已与下一颗互换');
+});
+$('btnNextLevel').addEventListener('click', () => {
+  $('veilClear').hidden = true;
+  startLevel(S.level + 1);
+});
+$('btnRetry').addEventListener('click', () => {
+  $('veilOver').hidden = true;
+  startLevel(1);
+});
+$('btnHelp').addEventListener('click', () => { $('veilHelp').hidden = false; });
+$('btnHelpClose').addEventListener('click', () => { $('veilHelp').hidden = true; });
+$('veilHelp').addEventListener('click', e => { if (e.target === $('veilHelp')) $('veilHelp').hidden = true; });
+
+const sunPath = '<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>';
+const moonPath = '<path d="M20 13.5A7.8 7.8 0 0 1 10.5 4 7.8 7.8 0 1 0 20 13.5z"/>';
+function paintThemeBtn(){
+  $('btnTheme').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">${pref.theme === 'dark' ? sunPath : moonPath}</svg>`;
+}
+function paintSoundBtn(){
+  $('btnSound').innerHTML = pref.sound
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M16 9.8l5 4.4M21 9.8l-5 4.4"/></svg>';
+}
+$('btnTheme').addEventListener('click', () => {
+  pref.theme = pref.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = pref.theme;
+  saveJSON(PREF_KEY, pref); paintThemeBtn();
+});
+$('btnSound').addEventListener('click', () => {
+  pref.sound = !pref.sound; saveJSON(PREF_KEY, pref); paintSoundBtn();
+  if (pref.sound) beep(520, .06, 'sine', .08);
+});
+
+/* ---------- 校准接口（确定性测试用） ---------- */
+window.__rig = {
+  set(r, c, color){
+    if (r < 0 || r >= ROWS || c < 0 || c >= rowCols(r)) return false;
+    S.grid[r][c] = color == null || color < 0 ? null : color;
+    S.palette = paletteFromGrid();
+    return true;
+  },
+  clear(){ for (let r = 0; r < ROWS; r++) S.grid[r].fill(null); S.palette = []; },
+  color(id){ S.cur = id; },
+  angle(a){ S.aimAngle = a; },
+  fire(){ tryShoot(); },
+  inject(){ injectRow(); },
+  pipe(){ dropFloating(); updateHUD(); },
+  grid(){ return S.grid.map(row => row.map(v => v == null ? -1 : v)); },
+  info(){ return { score:S.score, best:S.best, level:S.level, state:S.state, shotsLeft:S.shotsLeft, cur:S.cur, next:S.next, aimAngle:S.aimAngle }; },
+  dangerY: rowY(DANGER_ROW) - R, W, H, R,
+  rowX, rowY,
+};
+
+/* ---------- 启动 ---------- */
+document.documentElement.dataset.theme = pref.theme || 'dark';
+paintThemeBtn(); paintSoundBtn();
+updateHUD();
+startLevel(1);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
