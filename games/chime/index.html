@@ -368,14 +368,15 @@ async function playSequence(){
   phase = 'playing';
   setPhase('playing', '闻钟……', 'ok');
   const interval = playInterval(level);
-  for (let k = 0; k < level; k++){
+  const len = level + 1;
+  for (let k = 0; k < len; k++){
     playTimers.push(setTimeout(() => litBell(seq[k]), 500 + k * interval));
   }
   playTimers.push(setTimeout(() => {
     inputPos = 0;
-    paintProgress(seq.slice(0, level).map(() => ''));
-    setPhase('input', `轮到你撞钟 —— 复现 ${level} 音`);
-  }, 500 + level * interval));
+    paintProgress(seq.slice(0, len).map(() => ''));
+    setPhase('input', `轮到你撞钟 —— 复现 ${len} 音`);
+  }, 500 + len * interval));
 }
 function pick(i){
   if (phase !== 'input') return;
@@ -388,7 +389,7 @@ function pick(i){
     return;
   }
   if (r === 'done'){
-    paintProgress(seq.slice(0, level).map(() => 'hit'));
+    paintProgress(seq.slice(0, level + 1).map(() => 'hit'));
     level++;
     sessionBest = Math.max(sessionBest, level);
     if (level > pref.best){
@@ -402,9 +403,9 @@ function pick(i){
     return;
   }
   // fail
-  paintProgress(seq.slice(0, level).map((_, k) => k < inputPos ? 'hit' : k === inputPos ? 'miss' : ''));
+  paintProgress(seq.slice(0, level + 1).map((_, k) => k < inputPos ? 'hit' : k === inputPos ? 'miss' : ''));
   if (pref.strict){
-    const reached = level - 1;
+    const reached = level;
     paintStats();
     setTimeout(() => showResult(reached, reached >= pref.best), 600);
     phase = 'fail-wait';
