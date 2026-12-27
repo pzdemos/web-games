@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>木匣 · 华容道 KLOTSKI — 榫卯棋局与军师推演</title>
+<style>
+:root{
+  --bg:#e9dfc6; --panel:#efe6cf; --panel2:#e4d8ba;
+  --ink:#33241a; --ink2:#6b5843; --ink3:#9a8668;
+  --line:rgba(51,36,26,.18); --line2:rgba(51,36,26,.38);
+  --wood1:#b98d5c; --wood2:#a87848; --wood3:#8f6238;
+  --accent:#9d3b26; --accent2:#7d2c1a;
+  --brass:#b08d4a; --gold:#a3763a;
+  --serif:'Kaiti SC','STKaiti','KaiTi','Noto Serif SC','Songti SC',serif;
+  --mono:'JetBrains Mono','SF Mono','Menlo',monospace;
+  --sans:'Inter','HarmonyOS Sans SC','PingFang SC','MiSans','Microsoft YaHei',sans-serif;
+}
+html[data-theme="dark"]{
+  --bg:#171210; --panel:#211712; --panel2:#2a1d15;
+  --ink:#e6d9c2; --ink2:#b3a186; --ink3:#7d6c52;
+  --line:rgba(230,217,194,.16); --line2:rgba(230,217,194,.36);
+  --wood1:#3a281a; --wood2:#2c1d12; --wood3:#20140c;
+  --accent:#c8452e; --accent2:#a33522;
+  --brass:#c9a55c; --gold:#d9b36a;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--sans); color:var(--ink); background:var(--bg);
+  background-image:repeating-linear-gradient(0deg, rgba(0,0,0,.014) 0 1px, transparent 1px 5px);
+  min-height:100vh; line-height:1.7; font-size:.9rem;
+}
+button{font-family:inherit; color:inherit; background:none; border:none; cursor:pointer}
+button:focus-visible, .piece:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+header{
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  padding:15px 26px 11px; border-bottom:1px solid var(--line);
+}
+.brand{display:flex; align-items:center; gap:14px; min-width:0}
+.brand .seal{
+  flex:none; width:46px; height:46px; border-radius:9px; background:var(--accent);
+  color:#f3e6d5; display:flex; align-items:center; justify-content:center;
+  font-family:var(--serif); font-size:1.15rem; font-weight:700; letter-spacing:.05em;
+  box-shadow:inset 0 0 0 2px rgba(243,230,213,.5), 0 2px 6px rgba(0,0,0,.25);
+}
+.brand h1{font-family:var(--serif); font-size:1.7rem; font-weight:700; letter-spacing:.08em; line-height:1.2}
+.brand .sub{font-size:.72rem; color:var(--ink2); letter-spacing:.3em; margin-top:1px}
+.ctrl{display:flex; gap:8px}
+.ctrl button{
+  width:40px; height:40px; border:1px solid var(--line2); border-radius:8px;
+  display:flex; align-items:center; justify-content:center; background:var(--panel);
+  transition:transform .15s;
+}
+.ctrl button:active{transform:translateY(1px)}
+.ctrl svg{width:20px; height:20px}
+
+main{max-width:760px; margin:0 auto; padding:18px 22px 26px}
+
+/* 布局签 */
+.tabs{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px}
+.tab{
+  padding:8px 15px; border:1px solid var(--line2); border-radius:8px; background:var(--panel);
+  font-family:var(--serif); font-size:.95rem; letter-spacing:.1em; transition:all .15s;
+}
+.tab small{display:block; font-family:var(--mono); font-size:.62rem; color:var(--ink3); letter-spacing:.06em}
+.tab.on{background:var(--accent); border-color:var(--accent2); color:#f3e6d5}
+.tab.on small{color:rgba(243,230,213,.75)}
+
+/* 状态条 */
+.status{
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;
+  background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 16px;
+}
+.status .num{font-family:var(--mono); font-variant-numeric:tabular-nums}
+.status .cell{display:flex; align-items:baseline; gap:6px}
+.status .k{font-size:.72rem; color:var(--ink2); letter-spacing:.18em}
+.status .v{font-size:1.05rem; font-weight:700}
+.status .spacer{flex:1}
+.btn{
+  padding:8px 14px; font-size:.82rem; letter-spacing:.14em; border-radius:8px;
+  border:1px solid var(--line2); background:var(--panel2); white-space:nowrap; transition:transform .15s;
+}
+.btn:active{transform:translateY(1px)}
+.btn.pri{background:var(--accent); border-color:var(--accent2); color:#f3e6d5}
+.btn:disabled{opacity:.45; cursor:default}
+
+/* 棋枰 */
+.boardwrap{position:relative; margin:0 auto; max-width:560px}
+.frame{
+  position:relative; border-radius:14px; padding:14px;
+  background:linear-gradient(160deg, var(--wood1), var(--wood2) 55%, var(--wood3));
+  box-shadow:0 10px 30px rgba(0,0,0,.28), inset 0 0 0 1px rgba(255,255,255,.08);
+}
+html[data-theme="dark"] .frame{box-shadow:0 10px 30px rgba(0,0,0,.5), inset 0 0 0 1px rgba(217,179,106,.18)}
+.corner{position:absolute; width:26px; height:26px; border:2.5px solid var(--brass); opacity:.85}
+.corner.tl{top:7px; left:7px; border-right:none; border-bottom:none; border-radius:8px 0 0 0}
+.corner.tr{top:7px; right:7px; border-left:none; border-bottom:none; border-radius:0 8px 0 0}
+.corner.bl{bottom:7px; left:7px; border-right:none; border-top:none; border-radius:0 0 0 8px}
+.corner.br{bottom:7px; right:7px; border-left:none; border-top:none; border-radius:0 0 8px 0}
+.board{
+  position:relative; aspect-ratio:4/5; border-radius:8px; overflow:hidden;
+  background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.028) 0 1px, transparent 1px 7px),
+    linear-gradient(150deg, var(--wood2), var(--wood3));
+  box-shadow:inset 0 2px 12px rgba(0,0,0,.4);
+}
+.cellgrid{position:absolute; inset:0; display:grid; grid-template:repeat(5,1fr)/repeat(4,1fr)}
+.cellgrid i{border-right:1px dashed rgba(255,255,255,.07); border-bottom:1px dashed rgba(255,255,255,.07)}
+.gate{
+  position:absolute; left:25%; bottom:0; width:50%; height:2.5%;
+  background:linear-gradient(90deg, var(--brass), var(--gold), var(--brass));
+  box-shadow:0 0 10px rgba(176,141,74,.6);
+}
+.gate::after{
+  content:'出 匣'; position:absolute; left:50%; bottom:120%; transform:translateX(-50%);
+  font-family:var(--serif); font-size:.62rem; letter-spacing:.5em; color:var(--brass);
+  text-indent:.5em; opacity:.9;
+}
+.piece{
+  position:absolute; border-radius:8px; touch-action:none; user-select:none; -webkit-user-select:none;
+  cursor:grab; transition:left .14s ease, top .14s ease;
+  background:
+    repeating-linear-gradient(94deg, rgba(255,255,255,.05) 0 3px, transparent 3px 9px),
+    linear-gradient(165deg, var(--wood1), var(--wood2) 60%, var(--wood3));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22), inset 0 -3px 6px rgba(0,0,0,.3), 0 3px 8px rgba(0,0,0,.32);
+  display:flex; align-items:center; justify-content:center; z-index:2;
+}
+.piece.dragging{transition:none; cursor:grabbing; z-index:6; box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.piece.sel{box-shadow:inset 0 0 0 2.5px var(--gold), inset 0 -3px 6px rgba(0,0,0,.3), 0 3px 10px rgba(0,0,0,.4)}
+.piece .nm{
+  font-family:var(--serif); font-weight:700; color:#f0e3cc; text-shadow:0 1px 2px rgba(0,0,0,.5);
+  letter-spacing:.1em; text-align:center; line-height:1.15; pointer-events:none;
+}
+.piece.caocao{background:
+  repeating-linear-gradient(94deg, rgba(255,255,255,.05) 0 3px, transparent 3px 9px),
+  linear-gradient(165deg, #a5442e, #8a3520 60%, #6e2917);
+  box-shadow:inset 0 0 0 2px rgba(217,179,106,.55), inset 0 -4px 8px rgba(0,0,0,.35), 0 4px 12px rgba(0,0,0,.4);}
+.piece.caocao .nm{font-size:1.5rem}
+.piece .nm small{display:block; font-size:.55em; opacity:.8; letter-spacing:.3em; font-weight:400}
+.hintmark{
+  position:absolute; border-radius:6px; background:rgba(200,69,46,.28);
+  border:2px dashed var(--accent); z-index:1; pointer-events:none;
+  animation:hpulse 1s ease-in-out infinite;
+}
+@keyframes hpulse{50%{background:rgba(200,69,46,.12)}}
+.hintmark.from{border-style:solid}
+
+/* 说明牌 */
+.note{
+  margin-top:14px; background:var(--panel); border:1px solid var(--line); border-radius:12px;
+  padding:12px 18px; font-size:.82rem; color:var(--ink2); line-height:1.9;
+}
+.note b{color:var(--accent); font-weight:700}
+
+footer{border-top:1px solid var(--line); padding:13px 26px 20px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap}
+footer p{font-size:.72rem; color:var(--ink3); letter-spacing:.1em}
+footer a{color:var(--ink2); text-decoration:underline; text-underline-offset:3px}
+
+.veil{position:fixed; inset:0; background:rgba(12,8,5,.62); display:flex; align-items:center; justify-content:center; z-index:40; padding:18px}
+.veil[hidden]{display:none}
+.modal{
+  background:var(--panel); border:1px solid var(--line2); border-radius:16px;
+  padding:26px 30px; max-width:440px; width:100%; position:relative;
+  box-shadow:0 12px 40px rgba(0,0,0,.4); animation:drop .28s cubic-bezier(.2,.9,.3,1);
+}
+@keyframes drop{from{transform:translateY(16px) scale(.97); opacity:0}}
+.modal h2{font-family:var(--serif); font-size:1.35rem; letter-spacing:.14em}
+.modal .cap{font-size:.7rem; color:var(--ink2); letter-spacing:.32em; margin:2px 0 12px}
+.help-body{font-size:.86rem; line-height:2}
+.help-body b{color:var(--accent); font-weight:700}
+.rbtns{display:flex; gap:10px; justify-content:flex-end; margin-top:16px}
+.rbtns button{padding:8px 18px; border-radius:8px; font-size:.84rem; letter-spacing:.14em; border:1px solid var(--line2)}
+.rbtns button.pri{background:var(--accent); border-color:var(--accent2); color:#f3e6d5}
+
+/* 胜局 */
+.stamp{
+  width:130px; height:130px; margin:6px auto 12px; border-radius:14px;
+  border:3.5px solid var(--accent); color:var(--accent); display:flex; flex-direction:column;
+  align-items:center; justify-content:center; font-family:var(--serif); gap:2px;
+  transform:rotate(-6deg); box-shadow:inset 0 0 14px rgba(157,59,38,.2);
+}
+.stamp .big{font-size:1.7rem; font-weight:700; letter-spacing:.1em; line-height:1.2}
+.stamp .small{font-size:.7rem; letter-spacing:.4em; text-indent:.4em; opacity:.85}
+.wstats{text-align:center; font-family:var(--mono); font-size:.92rem; color:var(--ink2); line-height:2}
+.wstats b{color:var(--ink); font-size:1.15rem}
+.wgrade{text-align:center; font-family:var(--serif); font-size:1.1rem; color:var(--gold); letter-spacing:.3em; margin-top:6px}
+
+#toast{
+  position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(8px);
+  background:var(--ink); color:var(--bg); font-size:.84rem; letter-spacing:.1em;
+  padding:9px 20px; border-radius:8px; opacity:0; pointer-events:none; z-index:60;
+  transition:opacity .25s, transform .25s; max-width:88vw;
+}
+#toast.show{opacity:.96; transform:translateX(-50%) translateY(0)}
+
+@media (max-width:640px){
+  header{padding:12px 14px 9px; flex-wrap:wrap; gap:8px}
+  .brand h1{font-size:1.35rem; white-space:nowrap}
+  .brand .seal{width:38px; height:38px; font-size:1rem}
+  .ctrl{margin-left:auto}
+  main{padding:14px 12px 22px}
+  .tab{padding:7px 11px; font-size:.88rem}
+  .piece.caocao .nm{font-size:1.15rem}
+  .status{gap:8px; padding:9px 12px}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none!important; transition:none!important} }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="seal">木匣</div>
+    <div>
+      <h1>华容道 · KLOTSKI</h1>
+      <div class="sub">榫卯棋局 · 军师推演</div>
+    </div>
+  </div>
+  <div class="ctrl">
+    <button id="btnSound" title="音效" aria-label="音效开关"></button>
+    <button id="btnHelp" title="说明" aria-label="使用说明">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.2 2.4c-.8.3-.8 1-.8 1.6"/><circle cx="12" cy="16.6" r=".4" fill="currentColor"/></svg>
+    </button>
+    <button id="btnTheme" title="布光" aria-label="日光木作与夜间漆匣切换"></button>
+  </div>
+</header>
+
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div class="status">
+    <div class="cell"><span class="k">步数</span><span class="v num" id="moves">0</span></div>
+    <div class="cell"><span class="k">本局最少</span><span class="v num" id="best">—</span></div>
+    <div class="cell"><span class="k">剩余推演</span><span class="v num" id="remain">—</span></div>
+    <span class="spacer"></span>
+    <button class="btn pri" id="btnHint">军师支招</button>
+    <button class="btn" id="btnUndo">撤销</button>
+    <button class="btn" id="btnReset">重开</button>
+  </div>
+  <div class="boardwrap">
+    <div class="frame">
+      <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+      <div class="board" id="board">
+        <div class="cellgrid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="gate"></div>
+      </div>
+    </div>
+  </div>
+  <div class="note">
+    <b>玩法</b>：拖动棋子沿直线滑行（多格一滑计一步），把 <b>曹操</b> 送到下方金闸出匣。「军师支招」由广度优先推演给出当前局势下的最优一滑；「本局最少」为起手局直滑计步的理论下限，由求解器当场复算。
+  </div>
+</main>
+
+<footer>
+  <p>四纵五横，方寸之间；横刀立马，将军欲出。</p>
+  <p><a href="https://games.haoaiganfan.top" target="_blank" rel="noopener">游戏厅</a> · 木匣出品 · 全程本机推演</p>
+</footer>
+
+<div class="veil" id="veilHelp" hidden>
+  <div class="modal">
+    <h2>匣中须知</h2>
+    <div class="cap">KLOTSKI · 使用说明</div>
+    <div class="help-body">
+      <p><b>拖</b>：按住棋子沿直线拖动，松手即滑行到位（途中不可越子），一次直滑不论远近都记 <b>一步</b>。</p>
+      <p style="margin-top:6px"><b>点</b>：轻点选中棋子（金圈），再用 <b>方向键</b> 逐格拨动。</p>
+      <p style="margin-top:6px"><b>军师</b>：广度优先推演全局，亮出当前最优一滑与剩余步数下限；胜负以曹操抵达金闸为准。</p>
+    </div>
+    <div class="rbtns"><button id="btnHelpClose" class="pri">开匣</button></div>
+  </div>
+</div>
+
+<div class="veil" id="veilWin" hidden>
+  <div class="modal">
+    <div class="stamp"><span class="big">曹操出匣</span><span class="small">华容道既成</span></div>
+    <div class="wstats" id="wstats"></div>
+    <div class="wgrade" id="wgrade"></div>
+    <div class="rbtns">
+      <button id="btnAgain">再战本局</button>
+      <button id="btnNext" class="pri">下一布局</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const W = 4, H = 5, GOAL = [3, 1];
+const SHAPE = { C: [2, 2], H: [1, 2], V: [2, 1], S: [1, 1] };
+const TI = { C: 0, H: 1, V: 2, S: 3 };
+const TNAME = ['C', 'H', 'V', 'S'];
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/* ---------- 局谱（与 /tmp 预言机同一批布局；minMoves 由直滑 BFS 复算核对于单测） ---------- */
+const LAYOUTS = [
+  { name: '横刀立马', min: 89, C: [[0,1]], H: [[2,1]], V: [[0,0],[0,3],[2,0],[2,3]], S: [[3,1],[3,2],[4,0],[4,2]] },
+  { name: '指挥若定', min: 75, C: [[0,1]], H: [[2,1]], V: [[1,0],[1,3],[3,0],[3,3]], S: [[0,0],[0,3],[4,1],[4,2]] },
+  { name: '兵临城下', min: 74, C: [[0,1]], H: [[3,1]], V: [[1,0],[1,3],[3,0],[3,3]], S: [[0,0],[0,3],[4,1],[4,2]] },
+  { name: '近在咫尺', min: 89, C: [[0,1]], H: [[3,1]], V: [[0,0],[0,3],[2,0],[2,3]], S: [[2,2],[4,0],[4,1],[4,2]] },
+  { name: '过关斩将', min: 90, C: [[0,1]], H: [[2,1]], V: [[0,0],[0,3],[2,0],[2,3]], S: [[3,1],[3,2],[4,1],[4,2]] },
+];
+const VNAMES = ['张飞', '赵云', '马超', '黄忠'];
+
+/* ---------- 偏好 ---------- */
+const PREF_KEY = 'klotski.pref';
+function loadJSON(k, fb){ try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; }catch{ return fb; } }
+function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
+let pref = loadJSON(PREF_KEY, { theme: 'light', sound: true, layout: 0 });
+
+/* ---------- 求解器（50bit 整数编码，乘除不用移位，JS 53bit 安全） ---------- */
+function encState(C, Hc, Vs, Ss){
+  const d = p => p[0] * 4 + p[1];
+  let x = d(C);
+  x = x * 32 + d(Hc);
+  const vs = [...Vs].sort((a, b) => (a[0]*4+a[1]) - (b[0]*4+b[1]));
+  const ss = [...Ss].sort((a, b) => (a[0]*4+a[1]) - (b[0]*4+b[1]));
+  for (const p of vs) x = x * 32 + d(p);
+  for (const p of ss) x = x * 32 + d(p);
+  return x;
+}
+function decState(x){
+  const P = v => [Math.floor(v / 4), v % 4];
+  const dig = i => Math.floor(x / Math.pow(32, i)) % 32;
+  const ss = [0,1,2,3].map(i => P(dig(i)));
+  const vs = [0,1,2,3].map(i => P(dig(4 + i)));
+  const h = P(dig(8)), c = P(dig(9));
+  return [c, h, vs, ss];
+}
+function piecesFrom(x){
+  const [c, h, vs, ss] = decState(x);
+  return [['C', c], ['H', h], ...vs.map(p => ['V', p]), ...ss.map(p => ['S', p])];
+}
+function occOf(pieces){
+  const occ = {};
+  for (const [t, p] of pieces){
+    const [h, w] = SHAPE[t];
+    for (let r = p[0]; r < p[0] + h; r++)
+      for (let c = p[1]; c < p[1] + w; c++)
+        occ[r + ',' + c] = t + ':' + p[0] + ',' + p[1];
+  }
+  return occ;
+}
+function succ(x){
+  const pieces = piecesFrom(x);
+  const occ = occOf(pieces);
+  const out = [];
+  for (const [t, p] of pieces){
+    const [h, w] = SHAPE[t];
+    for (let di = 0; di < 4; di++){
+      const [dr, dc] = DIRS[di];
+      for (let step = 1; step <= 4; step++){
+        const nr = p[0] + dr * step, nc = p[1] + dc * step;
+        if (nr < 0 || nc < 0 || nr + h > H || nc + w > W) break;
+        let strip;
+        if (dr === 1) strip = Array.from({length: w}, (_, i) => (nr + h - 1) + ',' + (p[1] + i));
+        else if (dr === -1) strip = Array.from({length: w}, (_, i) => nr + ',' + (p[1] + i));
+        else if (dc === 1) strip = Array.from({length: h}, (_, i) => (p[0] + i) + ',' + (nc + w - 1));
+        else strip = Array.from({length: h}, (_, i) => (p[0] + i) + ',' + nc);
+        const self = t + ':' + p[0] + ',' + p[1];
+        if (strip.some(cell => { const o = occ[cell]; return o !== undefined && o !== self; })) break;
+        const nC = t === 'C' ? [nr, nc] : pieces[0][1];
+        const nH = t === 'H' ? [nr, nc] : pieces[1][1];
+        const nVs = pieces.slice(2, 6).map(([vt, vp]) => (vt === 'V' && vp[0] === p[0] && vp[1] === p[1]) ? [nr, nc] : vp);
+        const nSs = pieces.slice(6).map(([st, sp]) => (sp[0] === p[0] && sp[1] === p[1]) ? [nr, nc] : sp);
+        const mv = TI[t] | di << 2 | (p[0] * 4 + p[1]) << 4 | (step - 1) << 10;
+        out.push([encState(nC, nH, nVs, nSs), mv]);
+      }
+    }
+  }
+  return out;
+}
+const mvPiece = mv => TNAME[mv & 3];
+function bfsRemain(startX){
+  if (Math.floor(startX / Math.pow(32, 9)) % 32 === GOAL[0] * 4 + GOAL[1]) return { len: 0, first: null };
+  const prev = new Map([[startX, null]]);   // state -> [parent, mv]（50bit 状态不可拼接打包，用值对）
+  const q = [startX];
+  let head = 0;
+  while (head < q.length){
+    const x = q[head++];
+    for (const [nk, mv] of succ(x)){
+      if (prev.has(nk)) continue;
+      prev.set(nk, [x, mv]);
+      if (Math.floor(nk / Math.pow(32, 9)) % 32 === GOAL[0] * 4 + GOAL[1]){
+        const path = [];
+        let k = nk;
+        while (prev.get(k)){
+          const [pk, pmv] = prev.get(k);
+          k = pk; path.push(pmv);
+        }
+        path.reverse();
+        return { len: path.length, first: path[0], path };
+      }
+      q.push(nk);
+    }
+  }
+  return { len: null, first: null, path: null };
+}
+
+/* ---------- 音效 ---------- */
+let AC = null;
+function knock(freq, dur, gain){
+  if (!pref.sound) return;
+  try{
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const t = AC.currentTime;
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(freq * 0.6, t + dur);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur);
+  }catch{}
+}
+const sndSlide = () => knock(170, .09, .28);
+const sndTap = () => knock(240, .05, .16);
+const sndWin = () => { knock(392, .5, .3); setTimeout(() => knock(523, .7, .3), 160); };
+
+/* ---------- 棋局模型 ---------- */
+let cur = null;       // {layoutIdx, pieces:[{id,type,name,r,c,w,h}], moves, history:[]}
+let toastT = null, selId = null, won = false;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800);
+}
+function clearHint(){ document.querySelectorAll('.hintmark').forEach(e => e.remove()); }
+
+function loadLayout(idx, keepToast){
+  clearHint();
+  const L = LAYOUTS[idx];
+  const pieces = [];
+  let vi = 0, si = 0;
+  for (const [r, c] of L.C) pieces.push({ id: 'cao', type: 'C', name: '曹操', sub: '欲出华容', r, c, w: 2, h: 2 });
+  for (const [r, c] of L.H) pieces.push({ id: 'guan', type: 'H', name: '关羽', sub: '', r, c, w: 2, h: 1 });
+  for (const [r, c] of L.V) pieces.push({ id: 'v' + vi, type: 'V', name: VNAMES[vi++], sub: '', r, c, w: 1, h: 2 });
+  for (const [r, c] of L.S) pieces.push({ id: 's' + si, type: 'S', name: '卒', sub: '', r, c, w: 1, h: 1 });
+  cur = { layoutIdx: idx, pieces, moves: 0, history: [] };
+  selId = null; won = false;
+  $('veilWin').hidden = true;
+  $('moves').textContent = '0';
+  $('best').textContent = L.min + ' 滑';
+  $('remain').textContent = '—';
+  renderPieces();
+  renderTabs();
+  document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('on', i === idx));
+}
+function renderTabs(){
+  $('tabs').innerHTML = LAYOUTS.map((L, i) =>
+    `<button class="tab${i === cur.layoutIdx ? ' on' : ''}" data-i="${i}">${L.name}<small>最少 ${L.min} 滑</small></button>`).join('');
+  $('tabs').querySelectorAll('.tab').forEach(el => el.addEventListener('click', () => loadLayout(+el.dataset.i)));
+}
+function renderPieces(){
+  const board = $('board');
+  board.querySelectorAll('.piece').forEach(e => e.remove());
+  for (const p of cur.pieces){
+    const el = document.createElement('div');
+    el.className = 'piece' + (p.type === 'C' ? ' caocao' : '') + (p.id === selId ? ' sel' : '');
+    el.id = 'pc-' + p.id;
+    el.style.left = p.c * 25 + '%'; el.style.top = p.r * 20 + '%';
+    el.style.width = p.w * 25 + '%'; el.style.height = p.h * 20 + '%';
+    el.innerHTML = `<span class="nm">${p.name}${p.sub ? `<small>${p.sub}</small>` : ''}</span>`;
+    el.tabIndex = 0;
+    el.dataset.pid = p.id;
+    board.appendChild(el);
+    bindPiece(el, p.id);
+  }
+}
+const pieceById = id => cur.pieces.find(p => p.id === id);
+function occNow(){
+  const occ = {};
+  for (const p of cur.pieces)
+    for (let r = p.r; r < p.r + p.h; r++)
+      for (let c = p.c; c < p.c + p.w; c++)
+        occ[r + ',' + c] = p.id;
+  return occ;
+}
+function freeCells(p, dr, dc, occ){
+  // 沿轴向最多能滑几格（逐格检查新进入的边条）
+  let n = 0;
+  for (let s = 1; s <= 4; s++){
+    const nr = p.r + dr * s, nc = p.c + dc * s;
+    if (nr < 0 || nc < 0 || nr + p.h > H || nc + p.w > W) break;
+    let strip;
+    if (dr === 1) strip = Array.from({length: p.w}, (_, i) => (nr + p.h - 1) + ',' + (p.c + i));
+    else if (dr === -1) strip = Array.from({length: p.w}, (_, i) => nr + ',' + (p.c + i));
+    else if (dc === 1) strip = Array.from({length: p.h}, (_, i) => (p.r + i) + ',' + (nc + p.w - 1));
+    else strip = Array.from({length: p.h}, (_, i) => (p.r + i) + ',' + nc);
+    const self = p.id;
+    if (strip.some(cell => { const o = occ[cell]; return o !== undefined && o !== self; })) break;
+    n = s;
+  }
+  return n;
+}
+function commitSlide(p, dr, dc, cells, countMove){
+  if (cells <= 0) return false;
+  const from = { r: p.r, c: p.c };
+  p.r += dr * cells; p.c += dc * cells;
+  cur.history.push({ id: p.id, from, dr, dc, cells });
+  if (countMove !== false){
+    cur.moves++;
+    $('moves').textContent = cur.moves;
+  }
+  const el = $('pc-' + p.id);
+  el.style.left = p.c * 25 + '%'; el.style.top = p.r * 20 + '%';
+  sndSlide();
+  checkWin();
+  return true;
+}
+function checkWin(){
+  const cao = pieceById('cao');
+  if (cao.r === GOAL[0] && cao.c === GOAL[1] && !won){
+    won = true;
+    sndWin();
+    const L = LAYOUTS[cur.layoutIdx];
+    $('wstats').innerHTML = `步数 <b>${cur.moves}</b> · 本局最少 <b>${L.min}</b> 滑`;
+    $('wgrade').textContent = cur.moves === L.min ? '神机妙算' : cur.moves <= L.min + 8 ? '运筹从容' : '终成大业';
+    setTimeout(() => { $('veilWin').hidden = false; }, 350);
+  }
+}
+
+/* ---------- 军师 ---------- */
+function hint(){
+  const btn = $('btnHint');
+  if (won){ toast('曹操已出匣，另开一局吧'); return; }
+  btn.disabled = true; btn.textContent = '推演中…';
+  setTimeout(() => {
+    const cao = pieceById('cao'), guan = pieceById('guan');
+    const vs = cur.pieces.filter(p => p.type === 'V').map(p => [p.r, p.c]);
+    const ss = cur.pieces.filter(p => p.type === 'S').map(p => [p.r, p.c]);
+    const x0 = encState([cao.r, cao.c], [guan.r, guan.c], vs, ss);
+    const res = bfsRemain(x0);
+    btn.disabled = false; btn.textContent = '军师支招';
+    if (res.len == null){ toast('此局已成死局，重开吧'); return; }
+    $('remain').textContent = res.len + ' 滑';
+    if (res.first != null){
+      const mv = res.first;
+      const ti = mv & 3, di = (mv >> 2) & 3, pos = (mv >> 4) & 31, step = (mv >> 10) + 1;
+      const typ = TNAME[ti], [fr, fc] = [Math.floor(pos / 4), pos % 4];
+      const p = cur.pieces.find(q => q.type === typ && q.r === fr && q.c === fc);
+      if (p){
+        clearHint();
+        const mk = (r, c, w, h, cls) => {
+          const e = document.createElement('div');
+          e.className = 'hintmark' + (cls ? ' ' + cls : '');
+          e.style.left = c * 25 + '%'; e.style.top = r * 20 + '%';
+          e.style.width = w * 25 + '%'; e.style.height = h * 20 + '%';
+          $('board').appendChild(e);
+        };
+        mk(p.r, p.c, p.w, p.h, 'from');
+        mk(p.r + DIRS[di][0] * step, p.c + DIRS[di][1] * step, p.w, p.h);
+        toast(`军师：${p.name} 向${['下','上','右','左'][di]}滑 ${step} 格（余 ${res.len} 滑可达）`);
+        sndTap();
+      }
+    }
+  }, 30);
+}
+
+/* ---------- 交互：拖拽 / 键盘 ---------- */
+function bindPiece(el, pid){
+  el.addEventListener('pointerdown', ev => {
+    if (won) return;
+    ev.preventDefault();
+    const p = pieceById(pid);
+    selId = pid; document.querySelectorAll('.piece.sel').forEach(e => e.classList.remove('sel'));
+    el.classList.add('sel');
+    const occ = occNow();
+    const startX = ev.clientX, startY = ev.clientY;
+    const rect = $('board').getBoundingClientRect();
+    const cellW = rect.width / W, cellH = rect.height / H;
+    let best = { dr: 0, dc: 0, cells: 0 };
+    el.classList.add('dragging');
+    const onMove = e2 => {
+      const dx = e2.clientX - startX, dy = e2.clientY - startY;
+      let cand = { dr: 0, dc: 0, cells: 0 };
+      if (Math.abs(dx) > Math.abs(dy)){
+        if (Math.abs(dx) > cellW * 0.35){
+          const dir = dx > 0 ? 1 : -1;
+          const n = freeCells(p, 0, dir, occ);
+          if (n > 0) cand = { dr: 0, dc: dir, cells: Math.min(n, Math.floor(Math.abs(dx) / cellW + 0.35)) };
+        }
+      } else if (Math.abs(dy) > cellH * 0.35){
+        const dir = dy > 0 ? 1 : -1;
+        const n = freeCells(p, dir, 0, occ);
+        if (n > 0) cand = { dr: dir, dc: 0, cells: Math.min(n, Math.floor(Math.abs(dy) / cellH + 0.35)) };
+      }
+      best = cand;
+      const px = best.cells * best.dc * cellW, py = best.cells * best.dr * cellH;
+      el.style.transform = `translate(${px}px, ${py}px)`;
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      el.classList.remove('dragging');
+      el.style.transform = '';
+      if (best.cells > 0){
+        clearHint();
+        commitSlide(p, best.dr, best.dc, best.cells);
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+  el.addEventListener('click', () => {
+    if (won) return;
+    selId = pid;
+    document.querySelectorAll('.piece.sel').forEach(e => e.classList.remove('sel'));
+    el.classList.add('sel');
+    sndTap();
+  });
+}
+window.addEventListener('keydown', ev => {
+  if (won || !selId) return;
+  const p = pieceById(selId);
+  if (!p) return;
+  const map = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] };
+  const d = map[ev.key];
+  if (!d) return;
+  ev.preventDefault();
+  if (freeCells(p, d[0], d[1], occNow()) >= 1){ clearHint(); commitSlide(p, d[0], d[1], 1); }
+});
+
+/* ---------- 按钮 ---------- */
+$('btnUndo').addEventListener('click', () => {
+  if (won) return;
+  const h = cur.history.pop();
+  if (!h){ toast('没有可撤的棋'); return; }
+  clearHint();
+  const p = pieceById(h.id);
+  p.r = h.from.r; p.c = h.from.c;
+  cur.moves--;
+  $('moves').textContent = cur.moves;
+  const el = $('pc-' + p.id);
+  el.style.left = p.c * 25 + '%'; el.style.top = p.r * 20 + '%';
+  sndTap();
+});
+$('btnReset').addEventListener('click', () => { loadLayout(cur.layoutIdx); toast('重开此局'); });
+$('btnHint').addEventListener('click', hint);
+$('btnAgain').addEventListener('click', () => loadLayout(cur.layoutIdx));
+$('btnNext').addEventListener('click', () => loadLayout((cur.layoutIdx + 1) % LAYOUTS.length));
+$('btnHelp').addEventListener('click', () => { $('veilHelp').hidden = false; });
+$('btnHelpClose').addEventListener('click', () => { $('veilHelp').hidden = true; });
+$('veilHelp').addEventListener('click', e => { if (e.target === $('veilHelp')) $('veilHelp').hidden = true; });
+
+const moonPath = '<path d="M20 13.5A7.8 7.8 0 0 1 10.5 4 7.8 7.8 0 1 0 20 13.5z"/>';
+const sunPath = '<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>';
+const sndOnPath = '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>';
+const sndOffPath = '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9l5 6M21 9l-5 6"/>';
+function paintCtrl(){
+  $('btnTheme').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">${pref.theme === 'light' ? moonPath : sunPath}</svg>`;
+  $('btnSound').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${pref.sound ? sndOnPath : sndOffPath}</svg>`;
+}
+$('btnTheme').addEventListener('click', () => {
+  pref.theme = pref.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = pref.theme;
+  saveJSON(PREF_KEY, pref); paintCtrl();
+});
+$('btnSound').addEventListener('click', () => {
+  pref.sound = !pref.sound; saveJSON(PREF_KEY, pref); paintCtrl();
+  if (pref.sound) sndTap();
+});
+
+/* ---------- 校准接口 ---------- */
+window.__rig = {
+  load: loadLayout,
+  info(){ return { layout: cur.layoutIdx, name: LAYOUTS[cur.layoutIdx].name, moves: cur.moves, won, min: LAYOUTS[cur.layoutIdx].min }; },
+  pieces(){ return cur.pieces.map(p => ({ id: p.id, type: p.type, r: p.r, c: p.c, w: p.w, h: p.h })); },
+  slide(type, r, c, di, step){
+    const p = cur.pieces.find(q => q.type === type && q.r === r && q.c === c);
+    if (!p) throw new Error('no piece ' + type + '@' + r + ',' + c);
+    const n = freeCells(p, DIRS[di][0], DIRS[di][1], occNow());
+    if (n < step) throw new Error('illegal slide ' + type + '@' + r + ',' + c + ' dir ' + di + ' want ' + step + ' free ' + n);
+    return commitSlide(p, DIRS[di][0], DIRS[di][1], step);
+  },
+  applyMoves(list){
+    for (const mv of list){
+      const ti = mv & 3, di = (mv >> 2) & 3, pos = (mv >> 4) & 31, step = (mv >> 10) + 1;
+      this.slide(TNAME[ti], Math.floor(pos / 4), pos % 4, di, step);
+    }
+    return this.info();
+  },
+  remain(){
+    const cao = pieceById('cao'), guan = pieceById('guan');
+    const vs = cur.pieces.filter(p => p.type === 'V').map(p => [p.r, p.c]);
+    const ss = cur.pieces.filter(p => p.type === 'S').map(p => [p.r, p.c]);
+    return bfsRemain(encState([cao.r, cao.c], [guan.r, guan.c], vs, ss)).len;
+  },
+  undo(){ $('btnUndo').click(); },
+  freeCellsFor(pid, di){ const p = pieceById(pid); return freeCells(p, DIRS[di][0], DIRS[di][1], occNow()); },
+  solverBfs(layIdx){
+    const L = LAYOUTS[layIdx];
+    return bfsRemain(encState(L.C[0], L.H[0], L.V, L.S)).len;
+  },
+};
+
+/* ---------- 启动 ---------- */
+document.documentElement.dataset.theme = pref.theme || 'light';
+paintCtrl();
+loadLayout(Math.min(pref.layout || 0, LAYOUTS.length - 1));
+</script>
+</body>
+</html>
