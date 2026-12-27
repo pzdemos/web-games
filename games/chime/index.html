@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>金声 · 编钟四音 CHIMEBELL</title>
+<style>
+:root{
+  --hall:#141a17; --hall2:#0e1311;
+  --bronze:#3f6b5e; --bronze2:#2c4f45; --bronzeHi:#5d9182;
+  --gold:#c9a55c; --gold2:#a3823d;
+  --ink:#e8e0cd; --ink2:#9aa398; --ink3:#5f6a61;
+  --line:rgba(232,224,205,.16); --line2:rgba(232,224,205,.34);
+  --red:#a63a2e;
+  --serif:'Noto Serif SC','Source Han Serif SC','Songti SC','STSong',serif;
+  --mono:'JetBrains Mono','SF Mono','Menlo',monospace;
+  --fs-1:1.9rem; --fs-2:1.25rem; --fs-3:.95rem; --fs-4:.82rem; --fs-5:.7rem;
+}
+html[data-theme="light"]{
+  --hall:#e9e2cf; --hall2:#ddd4bd;
+  --bronze:#3f6b5e; --bronze2:#2c4f45; --bronzeHi:#6fa08e;
+  --gold:#8a6a2a; --gold2:#6d5320;
+  --ink:#242c28; --ink2:#5a6359; --ink3:#8d958a;
+  --line:rgba(36,44,40,.18); --line2:rgba(36,44,40,.38);
+  --red:#a63a2e;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--serif); color:var(--ink); background:var(--hall);
+  background-image:radial-gradient(ellipse at 50% 0%, rgba(201,165,92,.07), transparent 55%);
+  line-height:1.8; font-size:var(--fs-3); min-height:100vh;
+}
+button{font-family:inherit; color:inherit; background:none; border:none; cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold); outline-offset:2px}
+button:disabled{opacity:.45; cursor:default}
+header{
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  padding:14px 26px 10px; border-bottom:1px solid var(--line);
+}
+.brand{display:flex; align-items:center; gap:14px}
+.gong{
+  flex:none; width:46px; height:46px; border-radius:50%;
+  background:radial-gradient(circle at 36% 32%, var(--bronzeHi), var(--bronze2) 68%);
+  border:2px solid var(--gold2); position:relative;
+}
+.gong::after{content:''; position:absolute; inset:12px; border-radius:50%; border:1.5px solid var(--gold); opacity:.75}
+.brand h1{font-size:1.5rem; font-weight:700; letter-spacing:.14em; line-height:1.25}
+.brand .sub{font-size:var(--fs-5); color:var(--ink2); letter-spacing:.32em}
+.ctrl{display:flex; gap:8px}
+.ctrl button{
+  width:40px; height:40px; border:1px solid var(--line2); border-radius:8px;
+  display:flex; align-items:center; justify-content:center; background:var(--hall2);
+  transition:transform .15s;
+}
+.ctrl button:active{transform:translateY(1px)}
+.ctrl svg{width:20px; height:20px}
+main{max-width:760px; margin:0 auto; padding:18px 22px 28px}
+/* 乐架 */
+.rack{position:relative; padding:0 8px}
+.beam{
+  height:16px; border-radius:4px; position:relative;
+  background:linear-gradient(180deg, #6b4a2e, #452e1c);
+  box-shadow:0 3px 8px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.15);
+}
+html[data-theme="light"] .beam{box-shadow:0 3px 8px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.3)}
+.beam::before, .beam::after{
+  content:''; position:absolute; top:12px; width:6px; height:26px;
+  background:linear-gradient(180deg, var(--bronzeHi), var(--bronze2));
+  border-radius:0 0 3px 3px;
+}
+.beam::before{left:4px} .beam::after{right:4px}
+.bells{display:flex; gap:2.2%; margin-top:-4px}
+.bellcol{flex:1; display:flex; flex-direction:column; align-items:center}
+.rope{width:3px; height:22px; background:var(--gold2); opacity:.85}
+.bell{
+  width:100%; aspect-ratio:.86; border:none; position:relative; border-radius:0;
+  padding:0; -webkit-tap-highlight-color:transparent;
+  filter:drop-shadow(0 8px 14px rgba(0,0,0,.45));
+  transition:transform .12s;
+}
+html[data-theme="light"] .bell{filter:drop-shadow(0 6px 10px rgba(0,0,0,.2))}
+.bell svg{display:block; width:100%; height:100%}
+.bell .swing{transform-origin:50% 0; transition:transform .1s}
+.bell.lit .swing{animation:swing .62s cubic-bezier(.36,.07,.19,.97)}
+@keyframes swing{
+  0%{transform:rotate(0)} 18%{transform:rotate(-4.5deg)} 45%{transform:rotate(3.6deg)}
+  72%{transform:rotate(-1.8deg)} 100%{transform:rotate(0)}
+}
+.halo{
+  position:absolute; inset:-12%; border-radius:50%; pointer-events:none;
+  border:2px solid var(--gold); opacity:0; transform:scale(.72);
+}
+.bell.lit .halo{animation:halo .62s ease-out}
+@keyframes halo{0%{opacity:.85; transform:scale(.72)} 100%{opacity:0; transform:scale(1.22)}}
+.pitch{margin-top:9px; font-size:var(--fs-5); color:var(--ink2); letter-spacing:.34em}
+/* 题匾 */
+.plaque{
+  margin:18px auto 0; max-width:520px; text-align:center;
+  border:1.5px solid var(--gold2); border-radius:10px; padding:10px 18px 12px;
+  background:var(--hall2); position:relative;
+}
+.plaque::before, .plaque::after{
+  content:''; position:absolute; top:10px; bottom:10px; width:5px;
+  background:repeating-linear-gradient(0deg, var(--gold2) 0 6px, transparent 6px 12px);
+  opacity:.6;
+}
+.plaque::before{left:5px} .plaque::after{right:5px}
+.plaque .lv{font-family:var(--mono); font-size:var(--fs-5); color:var(--ink2); letter-spacing:.3em}
+.plaque .msg{font-size:var(--fs-2); letter-spacing:.14em; min-height:1.7em; margin-top:2px}
+.plaque .msg.ok{color:var(--gold)} .plaque .msg.bad{color:var(--red)}
+.progress{display:flex; gap:5px; justify-content:center; margin-top:8px; flex-wrap:wrap}
+.progress i{
+  width:11px; height:11px; border-radius:50%; border:1px solid var(--line2); display:block;
+}
+.progress i.hit{background:var(--gold); border-color:var(--gold)}
+.progress i.miss{background:var(--red); border-color:var(--red); opacity:.75}
+/* 控制行 */
+.controls{display:flex; gap:10px; justify-content:center; margin-top:16px; flex-wrap:wrap}
+.controls button{
+  padding:10px 26px; border:1.5px solid var(--gold2); border-radius:9px; background:var(--hall2);
+  font-size:var(--fs-3); letter-spacing:.24em; transition:transform .15s;
+}
+.controls button:active{transform:translateY(1px)}
+.controls button.pri{background:var(--gold2); color:#161310; border-color:var(--gold)}
+html[data-theme="light"] .controls button.pri{color:#f4efdf}
+.modes{display:flex; gap:6px; align-items:center}
+.modes span{font-size:var(--fs-5); color:var(--ink2); letter-spacing:.2em}
+.modes button{
+  padding:7px 14px; border:1px solid var(--line2); border-radius:7px; font-size:var(--fs-4);
+  letter-spacing:.12em; background:var(--hall2);
+}
+.modes button.on{background:var(--bronze2); color:var(--ink); border-color:var(--bronze)}
+.stats{
+  display:flex; gap:20px; justify-content:center; margin-top:14px;
+  font-family:var(--mono); font-size:var(--fs-4); color:var(--ink2);
+}
+.stats b{color:var(--gold); font-weight:700}
+footer{border-top:1px solid var(--line); padding:12px 26px 20px; text-align:center}
+footer p{font-size:var(--fs-5); color:var(--ink3); letter-spacing:.14em}
+/* 结算 */
+.veil{position:fixed; inset:0; background:rgba(6,9,8,.68); display:flex; align-items:center; justify-content:center; z-index:40; padding:18px}
+.veil[hidden]{display:none}
+.rescard{
+  background:var(--hall2); border:2px solid var(--gold2); border-radius:14px;
+  padding:30px 36px; max-width:400px; width:100%; text-align:center; position:relative;
+  box-shadow:0 14px 40px rgba(0,0,0,.45); animation:drop .3s cubic-bezier(.2,.9,.3,1);
+}
+@keyframes drop{from{transform:translateY(16px) scale(.96); opacity:0}}
+.rescard h2{font-size:1.5rem; letter-spacing:.24em}
+.rescard .verdict{font-size:var(--fs-4); color:var(--ink2); letter-spacing:.18em; margin:4px 0 12px}
+.rescard .big{font-family:var(--mono); font-size:2.4rem; font-weight:700; color:var(--gold)}
+.rescard .rbtns{display:flex; gap:10px; justify-content:center; margin-top:18px}
+.rescard .rbtns button{padding:9px 22px; border-radius:8px; font-size:var(--fs-4); letter-spacing:.18em; border:1px solid var(--line2)}
+.rescard .rbtns button.pri{background:var(--gold2); color:#161310; border-color:var(--gold)}
+html[data-theme="light"] .rescard .rbtns button.pri{color:#f4efdf}
+#toast{
+  position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(8px);
+  background:var(--ink); color:var(--hall); font-size:var(--fs-4); letter-spacing:.12em;
+  padding:9px 20px; border-radius:8px; opacity:0; pointer-events:none; z-index:60;
+  transition:opacity .25s, transform .25s; max-width:88vw;
+}
+#toast.show{opacity:.95; transform:translateX(-50%) translateY(0)}
+@media (max-width:640px){
+  header{padding:11px 13px 9px; flex-wrap:wrap; gap:8px}
+  .brand h1{font-size:1.2rem}
+  .gong{width:38px; height:38px}
+  main{padding:12px 12px 22px}
+  .plaque .msg{font-size:1.05rem}
+  .controls button{padding:9px 18px; letter-spacing:.14em}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none!important; transition:none!important} }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="gong"></div>
+    <div>
+      <h1>金声 · 编钟四音</h1>
+      <div class="sub">CHIMEBELL · 听而复鸣</div>
+    </div>
+  </div>
+  <div class="ctrl">
+    <button id="btnHelp" title="乐仪" aria-label="使用说明">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.2 2.4c-.8.3-.8 1-.8 1.6"/><circle cx="12" cy="16.6" r=".4" fill="currentColor"/></svg>
+    </button>
+    <button id="btnSound" title="音效" aria-label="音效开关"></button>
+    <button id="btnTheme" title="布光" aria-label="幽暗礼堂与晨光礼堂切换"></button>
+  </div>
+</header>
+
+<main>
+  <div class="rack">
+    <div class="beam"></div>
+    <div class="bells" id="bells"></div>
+  </div>
+  <div class="plaque">
+    <div class="lv" id="lvText">第 0 奏 · 未启</div>
+    <div class="msg" id="msg">闻钟而后鸣。按下「启钟」，听四音成诵，再依原序撞钟。</div>
+    <div class="progress" id="progress"></div>
+  </div>
+  <div class="controls">
+    <button class="pri" id="btnStart">启钟</button>
+    <div class="modes">
+      <span>乐仪</span>
+      <button id="modeStrict" class="on">严（错即止）</button>
+      <button id="modeLenient">宽（错重诵）</button>
+    </div>
+  </div>
+  <div class="stats">
+    <span>本局 <b id="stLevel">0</b> 奏</span>
+    <span>最高 <b id="stBest">0</b> 奏</span>
+    <span>撞钟 <b id="stHits">0</b> 次</span>
+  </div>
+</main>
+
+<footer>
+  <p>宫 · 商 · 角 · 徵 —— 听音记序，一击不差。键盘 1 2 3 4 亦可撞钟</p>
+</footer>
+
+<div class="veil" id="veil" hidden>
+  <div class="rescard" id="resCard"></div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const PREF_KEY = 'chimebell.pref';
+function loadJSON(k, fb){ try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; }catch{ return fb; } }
+function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
+let pref = loadJSON(PREF_KEY, { theme: 'dark', sound: true, strict: true, best: 0 });
+
+/* ================= 预言机同构纯函数 ================= */
+function mulberry32(a){
+  let s = a >>> 0;
+  return function(){
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0);
+  };
+}
+function genSeq(seed, length){
+  const r = mulberry32(seed);
+  const out = new Array(length);
+  for (let i = 0; i < length; i++) out[i] = r() % 4;
+  return out;
+}
+function compareInput(seq, pos, pick){
+  if (pick !== seq[pos]) return 'fail';
+  return pos + 1 >= seq.length ? 'done' : 'ok';
+}
+function playInterval(level){
+  return Math.max(300, 820 - (level - 1) * 36);
+}
+
+/* ================= 钟声合成（宫商角徵 + 钟体泛音） ================= */
+let AC = null;
+function ac(){ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); return AC; }
+const FREQS = [261.63, 293.66, 329.63, 392.0]; // 宫 C 商 D 角 E 徵 G
+function strike(i, dur){
+  if (!pref.sound) return;
+  try{
+    const ctx = ac(), t0 = ctx.currentTime;
+    const f0 = FREQS[i];
+    const partials = [[1, .5, dur || 1.9], [2.0, .18, .9], [2.98, .1, .5]];
+    for (const [mul, gain, decay] of partials){
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f0 * mul;
+      g.gain.setValueAtTime(gain, t0);
+      g.gain.exponentialRampToValueAtTime(.0001, t0 + decay);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t0); o.stop(t0 + decay + .05);
+    }
+  }catch{}
+}
+
+/* ================= 状态 ================= */
+const NOTE_NAMES = ['宫', '商', '角', '徵'];
+let seq = [], level = 0, phase = 'idle'; // idle | playing | input | fail-wait
+let inputPos = 0, hitTotal = 0, sessionBest = 0;
+let toastT = null;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800);
+}
+const bellEls = [];
+function buildBells(){
+  const wrap = $('bells');
+  for (let i = 0; i < 4; i++){
+    const col = document.createElement('div');
+    col.className = 'bellcol';
+    const rope = document.createElement('div'); rope.className = 'rope';
+    const b = document.createElement('button');
+    b.className = 'bell'; b.setAttribute('aria-label', NOTE_NAMES[i] + '音钟');
+    b.innerHTML = `<span class="swing">${bellSvg(i)}</span><span class="halo"></span>`;
+    b.addEventListener('click', () => pick(i));
+    col.appendChild(rope); col.appendChild(b);
+    const pitch = document.createElement('div');
+    pitch.className = 'pitch'; pitch.textContent = NOTE_NAMES[i];
+    col.appendChild(pitch);
+    wrap.appendChild(col);
+    bellEls.push(b);
+  }
+}
+function bellSvg(i){
+  // 合瓦形青铜编钟侧影：钟口双弧、于口两尖；错金枚纹
+  const shade = ['#3f6b5e', '#4a7c6f', '#556b8d', '#6b5a3f'][i];
+  const hi = ['#5d9182', '#6fa08e', '#7c93b3', '#91805f'][i];
+  return `<svg viewBox="0 0 100 116" aria-hidden="true">
+    <defs><linearGradient id="bg${i}" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${hi}"/><stop offset=".55" stop-color="${shade}"/><stop offset="1" stop-color="#223b33"/>
+    </linearGradient></defs>
+    <path d="M30 4 h40 v8 a6 6 0 0 1 -3 5.2 L69 20 H31 l2 -2.8 A6 6 0 0 1 30 12 z" fill="#1c2a24"/>
+    <path d="M31 20 C 26 44, 18 66, 16 86 C 15 96, 18 102, 24 106 L 32 112 V 20 z" fill="url(#bg${i})"/>
+    <path d="M69 20 C 74 44, 82 66, 84 86 C 85 96, 82 102, 76 106 L 68 112 V 20 z" fill="url(#bg${i})"/>
+    <path d="M31 20 C 40 22, 60 22, 69 20 L 69 30 C 58 32, 42 32, 31 30 z" fill="rgba(0,0,0,.22)"/>
+    <path d="M50 26 C 47 48, 46 70, 46 92 L 54 92 C 54 70, 53 48, 50 26 z" fill="rgba(0,0,0,.14)"/>
+    <rect x="35" y="34" width="30" height="4" rx="2" fill="${'#c9a55c'}" opacity=".8"/>
+    <rect x="33" y="58" width="34" height="3.4" rx="1.7" fill="#c9a55c" opacity=".55"/>
+    <rect x="34" y="78" width="32" height="3" rx="1.5" fill="#c9a55c" opacity=".4"/>
+    <circle cx="42" cy="46" r="2.2" fill="#c9a55c" opacity=".7"/><circle cx="58" cy="46" r="2.2" fill="#c9a55c" opacity=".7"/>
+    <circle cx="42" cy="70" r="2" fill="#c9a55c" opacity=".5"/><circle cx="58" cy="70" r="2" fill="#c9a55c" opacity=".5"/>
+    <path d="M24 106 C 34 112, 66 112, 76 106 L 68 113 C 60 116, 40 116, 32 113 z" fill="#1c2a24"/>
+  </svg>`;
+}
+function litBell(i){
+  const b = bellEls[i];
+  b.classList.remove('lit');
+  void b.offsetWidth; // 重启动画
+  b.classList.add('lit');
+  strike(i);
+}
+function setPhase(p, msg, cls){
+  phase = p;
+  $('msg').textContent = msg;
+  $('msg').className = 'msg' + (cls ? ' ' + cls : '');
+  bellEls.forEach(b => b.disabled = p !== 'input');
+}
+function paintProgress(list){
+  $('progress').innerHTML = list.map(s => `<i class="${s}"></i>`).join('');
+}
+function paintStats(){
+  $('stLevel').textContent = level;
+  $('stBest').textContent = pref.best;
+  $('stHits').textContent = hitTotal;
+  $('lvText').textContent = level > 0 ? `第 ${level} 奏 · ${NOTE_NAMES.length} 音齐备` : '第 0 奏 · 未启';
+}
+function showResult(finalLevel, record){
+  $('resCard').innerHTML = `
+    <h2>声止</h2>
+    <div class="verdict">${record ? '余音入档 · 刷新最高' : '一音之差 · 功亏此奏'}</div>
+    <div class="big">${finalLevel} 奏</div>
+    <div style="font-size:var(--fs-5); color:var(--ink2); margin-top:4px; letter-spacing:.2em">历 ${hitTotal} 撞 · 编钟最高 ${pref.best} 奏</div>
+    <div class="rbtns"><button id="btnAgain" class="pri">再启钟</button></div>`;
+  $('veil').hidden = false;
+  $('btnAgain').addEventListener('click', () => { $('veil').hidden = true; startGame(); });
+}
+
+/* ================= 主流程 ================= */
+let playTimers = [];
+function clearTimers(){ playTimers.forEach(clearTimeout); playTimers = []; }
+
+async function playSequence(){
+  phase = 'playing';
+  setPhase('playing', '闻钟……', 'ok');
+  const interval = playInterval(level);
+  for (let k = 0; k < level; k++){
+    playTimers.push(setTimeout(() => litBell(seq[k]), 500 + k * interval));
+  }
+  playTimers.push(setTimeout(() => {
+    inputPos = 0;
+    paintProgress(seq.slice(0, level).map(() => ''));
+    setPhase('input', `轮到你撞钟 —— 复现 ${level} 音`);
+  }, 500 + level * interval));
+}
+function pick(i){
+  if (phase !== 'input') return;
+  litBell(i);
+  const r = compareInput(seq, inputPos, i);
+  hitTotal++;
+  if (r === 'ok'){
+    paintProgress(seq.slice(0, level).map((_, k) => k <= inputPos ? 'hit' : ''));
+    inputPos++;
+    return;
+  }
+  if (r === 'done'){
+    paintProgress(seq.slice(0, level).map(() => 'hit'));
+    level++;
+    sessionBest = Math.max(sessionBest, level);
+    if (level > pref.best){
+      pref.best = level; saveJSON(PREF_KEY, pref);
+      toast('新纪录！' + level + ' 奏');
+    }
+    paintStats();
+    seq.push(mulberry32(level * 7919 + 13)() % 4);
+    setTimeout(() => { setPhase('idle', `第 ${level} 奏 —— 多闻一音`); setTimeout(playSequence, 700); }, 260);
+    phase = 'wait'; // 过渡期锁输入
+    return;
+  }
+  // fail
+  paintProgress(seq.slice(0, level).map((_, k) => k < inputPos ? 'hit' : k === inputPos ? 'miss' : ''));
+  if (pref.strict){
+    const reached = level - 1;
+    paintStats();
+    setTimeout(() => showResult(reached, reached >= pref.best), 600);
+    phase = 'fail-wait';
+    setPhase('fail-wait', '音差半拍 —— 钟声止于此');
+  } else {
+    setPhase('idle', '错了一音 —— 再诵一遍本奏');
+    toast('宽仪：重听本奏序列');
+    setTimeout(playSequence, 900);
+  }
+}
+function startGame(){
+  clearTimers();
+  level = 0; hitTotal = 0; inputPos = 0; sessionBest = 0;
+  seq = [mulberry32(Date.now() >>> 0)() % 4];
+  paintStats();
+  $('veil').hidden = true;
+  setTimeout(playSequence, 350);
+}
+$('btnStart').addEventListener('click', startGame);
+$('modeStrict').addEventListener('click', () => {
+  pref.strict = true; saveJSON(PREF_KEY, pref);
+  $('modeStrict').classList.add('on'); $('modeLenient').classList.remove('on');
+  toast('严仪：错一音即止');
+});
+$('modeLenient').addEventListener('click', () => {
+  pref.strict = false; saveJSON(PREF_KEY, pref);
+  $('modeLenient').classList.add('on'); $('modeStrict').classList.remove('on');
+  toast('宽仪：错音重诵本奏');
+});
+
+/* ---------- 键盘 ---------- */
+document.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = { '1': 0, '2': 1, '3': 2, '4': 3 }[e.key];
+  if (k != null){ pick(k); return; }
+  if (e.key === 'Enter' && phase === 'idle' && level === 0) startGame();
+});
+
+/* ---------- 帮助/音效/布光 ---------- */
+$('btnHelp').addEventListener('click', () => {
+  $('resCard').innerHTML = `
+    <h2>乐仪</h2>
+    <div class="verdict">CHIMEBELL · 撞钟规程</div>
+    <p style="font-size:var(--fs-4); line-height:2; text-align:left">编钟依 <b>宫 · 商 · 角 · 徵</b> 四音列架。每一奏，编钟自行鸣诵一段序列，你在钟上<b>依原序复现</b>：对了加一音进下一奏，错了按乐仪处置——<b>严仪</b>错即声止，<b>宽仪</b>重诵本奏。序列越奏越快（每奏减 36 毫秒，下限 300），最高奏数入档。键盘 1 2 3 4 同样可撞。</p>
+    <div class="rbtns"><button id="btnHelpClose" class="pri">知晓</button></div>`;
+  $('veil').hidden = false;
+  $('btnHelpClose').addEventListener('click', () => $('veil').hidden = true);
+});
+$('veil').addEventListener('click', e => { if (e.target === $('veil') && phase !== 'fail-wait') $('veil').hidden = true; });
+
+const moonPath = '<path d="M20 13.5A7.8 7.8 0 0 1 10.5 4 7.8 7.8 0 1 0 20 13.5z"/>';
+const sunPath = '<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>';
+const sndOnPath = '<path d="M11 5 6.5 9H3v6h3.5L11 19V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/>';
+const sndOffPath = '<path d="M11 5 6.5 9H3v6h3.5L11 19V5z"/><path d="M16 9l5 6M21 9l-5 6"/>';
+function paintThemeBtn(){ $('btnTheme').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">${pref.theme === 'dark' ? sunPath : moonPath}</svg>`; }
+function paintSoundBtn(){ $('btnSound').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${pref.sound ? sndOnPath : sndOffPath}</svg>`; }
+$('btnTheme').addEventListener('click', () => {
+  pref.theme = pref.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = pref.theme;
+  saveJSON(PREF_KEY, pref); paintThemeBtn();
+});
+$('btnSound').addEventListener('click', () => {
+  pref.sound = !pref.sound; saveJSON(PREF_KEY, pref); paintSoundBtn();
+  if (pref.sound) strike(0, .6);
+});
+
+/* ---------- 校准接口 ---------- */
+window.__rig = {
+  genSeq, compareInput, playInterval, mulberry32,
+  strike,
+  setSeed(seed){ seq = genSeq(seed, 1); },
+  get state(){ return { seq: [...seq], level, phase, inputPos, hitTotal, strict: pref.strict }; },
+  lit(i){ litBell(i); return true; },
+  pick(i){ return pick(i); },
+  startWith(seed){ level = 0; hitTotal = 0; inputPos = 0; seq = genSeq(seed, 1); paintStats(); },
+  play(){ return playSequence(); },
+};
+
+/* ---------- 启动 ---------- */
+document.documentElement.dataset.theme = pref.theme || 'dark';
+paintThemeBtn(); paintSoundBtn();
+if (!pref.strict){ $('modeLenient').classList.add('on'); $('modeStrict').classList.remove('on'); }
+buildBells();
+setPhase('idle', '闻钟而后鸣。按下「启钟」，听四音成诵，再依原序撞钟。');
+paintStats();
+</script>
