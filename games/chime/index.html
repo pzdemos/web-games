@@ -280,7 +280,7 @@ function strike(i, dur){
 
 /* ================= 状态 ================= */
 const NOTE_NAMES = ['宫', '商', '角', '徵'];
-let seq = [], level = 0, phase = 'idle'; // idle | playing | input | fail-wait
+let seq = [], level = 0, phase = 'idle', gameSeed = 0; // idle | playing | input | fail-wait
 let inputPos = 0, hitTotal = 0, sessionBest = 0;
 let toastT = null;
 function toast(msg){
@@ -369,6 +369,7 @@ async function playSequence(){
   setPhase('playing', '闻钟……', 'ok');
   const interval = playInterval(level);
   const len = level + 1;
+  seq = genSeq(gameSeed, len); // 与 oracle 同流：每奏由种子流重算
   for (let k = 0; k < len; k++){
     playTimers.push(setTimeout(() => litBell(seq[k]), 500 + k * interval));
   }
@@ -397,7 +398,6 @@ function pick(i){
       toast('新纪录！' + level + ' 奏');
     }
     paintStats();
-    seq.push(mulberry32(level * 7919 + 13)() % 4);
     setTimeout(() => { setPhase('idle', `第 ${level} 奏 —— 多闻一音`); setTimeout(playSequence, 700); }, 260);
     phase = 'wait'; // 过渡期锁输入
     return;
@@ -419,7 +419,8 @@ function pick(i){
 function startGame(){
   clearTimers();
   level = 0; hitTotal = 0; inputPos = 0; sessionBest = 0;
-  seq = [mulberry32(Date.now() >>> 0)() % 4];
+  gameSeed = Date.now() >>> 0;
+  seq = genSeq(gameSeed, 1);
   paintStats();
   $('veil').hidden = true;
   setTimeout(playSequence, 350);
@@ -480,7 +481,8 @@ window.__rig = {
   get state(){ return { seq: [...seq], level, phase, inputPos, hitTotal, strict: pref.strict }; },
   lit(i){ litBell(i); return true; },
   pick(i){ return pick(i); },
-  startWith(seed){ level = 0; hitTotal = 0; inputPos = 0; seq = genSeq(seed, 1); paintStats(); },
+  startWith(seed){ gameSeed = seed; level = 0; hitTotal = 0; inputPos = 0; seq = genSeq(seed, 1); paintStats(); },
+  get seed(){ return gameSeed; },
   play(){ return playSequence(); },
 };
 
