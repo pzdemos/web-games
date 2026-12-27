@@ -95,8 +95,11 @@ main{max-width:1000px; margin:0 auto; padding:22px 22px 30px; display:flex; gap:
 .disc{
   position:absolute; inset:7%; border-radius:50%; z-index:2;
   transform-style:preserve-3d; transform:rotateY(0deg);
-  transition:transform .42s cubic-bezier(.3,.9,.35,1);
+  transition:transform .42s cubic-bezier(.3,.9,.35,1), opacity .2s;
 }
+.disc[data-s="0"]{opacity:0; pointer-events:none}
+.disc.pop{animation:pop-in .3s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop-in{from{opacity:0; scale:.4}}
 .disc .face{
   position:absolute; inset:0; border-radius:50%; backface-visibility:hidden;
   display:flex; align-items:center; justify-content:center;
@@ -440,7 +443,10 @@ function toast(msg){
 }
 
 function flipAnimated(idx, player, flips, done){
-  discOf(idx).dataset.s = String(player);
+  const d0 = discOf(idx);
+  d0.classList.add('pop');
+  d0.dataset.s = String(player);
+  setTimeout(() => d0.classList.remove('pop'), 340);
   cells[lastIdx >= 0 ? lastIdx : idx].classList.remove('last');
   cells[idx].classList.add('last');
   const r0 = idx >> 3, c0 = idx & 7;
