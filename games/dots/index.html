@@ -404,7 +404,7 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 const state = {
   n: 4, mode: 'ai2', drawn: new Set(), owner: [], scores: [0, 0], turn: 0,
   history: [], over: false, aiTimer: null, playTimer: null, playing: false,
-  freshEdge: -1, lastCaps: 0
+  freshEdge: -1, lastCaps: 0, rng: null
 };
 const NAME = ['白墨', '红铅笔'];
 const AI_NAME = { ai1: '学徒', ai2: '绘图员', ai3: '总工' };
@@ -580,12 +580,6 @@ function endGame(){
 }
 
 /* ---------- AI 调度 ---------- */
-function aiRng(){
-  const seedStr = state.mode === 'auto'
-    ? ($('seed').value.trim() || '2026')
-    : (Date.now() + '');
-  return mulberry32(strHash(seedStr + '-' + (state.turn === 0 ? 'a' : 'b')));
-}
 let aiToken = 0;
 function scheduleAI(){
   clearTimeout(state.aiTimer);
@@ -610,7 +604,7 @@ function aiStep(){
   for (let e = 0; e < total; e++) if (!state.drawn.has(e)) legal.push(e);
   if (!legal.length) return;
   const lvl = state.mode === 'auto' ? (state.turn === 0 ? 2 : 3) : parseInt(state.mode[2]);
-  const e = aiPick(state.drawn, legal, lvl, aiRng(), n);
+  const e = aiPick(state.drawn, legal, lvl, state.rng[state.turn], n);
   applyEdge(e, true);
 }
 
@@ -644,6 +638,10 @@ function bindGhosts(){
 function newGame(){
   aiToken++;
   clearTimeout(state.aiTimer);
+  const seedStr = state.mode === 'auto'
+    ? ($('seed').value.trim() || '2026')
+    : ('human-' + Date.now());
+  state.rng = [mulberry32(strHash(seedStr + '-a')), mulberry32(strHash(seedStr + '-b'))];
   state.drawn = new Set();
   state.owner = new Array(state.n * state.n).fill(0);
   state.scores = [0, 0];
