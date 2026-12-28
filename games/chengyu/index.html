@@ -174,9 +174,12 @@ html[data-theme="dark"] #toast{color:#191410}
 .card .btns button.pri{background:var(--seal); color:#f3ead6; border-color:var(--seal)}
 html[data-theme="dark"] .card .btns button.pri{color:#f0e6d0}
 @media (max-width:420px){
-  header{padding:11px 13px 9px}
-  .brand h1{font-size:1.14rem}
-  .seal{width:38px; height:38px; font-size:1.25rem}
+  header{padding:11px 13px 9px; flex-wrap:nowrap}
+  .brand{min-width:0}
+  .brand h1{font-size:1.02rem; white-space:nowrap}
+  .brand .sub{font-size:.62rem; letter-spacing:.16em; white-space:nowrap}
+  .seal{width:36px; height:36px; font-size:1.2rem; flex:none}
+  .ctrl button{min-width:34px; height:36px; padding:0 8px; font-size:.68rem}
   main{padding:12px 10px 20px}
   .cell{width:64px; height:64px; font-size:1.65rem}
   .row{gap:7px}
