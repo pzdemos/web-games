@@ -302,7 +302,7 @@ function todayMode(){
     // 回放当日盘面
     rec.seq.forEach((g, i) => { rows.push({ g, r: judge(answer, g) }); });
     renderBoard(true);
-    if (over && $('card').hidden !== false) showEnd(true);
+    showEnd(true); // 当日已完成：回看结算
   } else {
     renderBoard();
   }
