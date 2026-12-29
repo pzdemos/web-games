@@ -667,6 +667,10 @@ function renderShelf(){
     const lineToks = tokenizeLine(raw);
     let lineHtml = '';
     for (const [t, v] of lineToks){
+      if (t === 'WS'){
+        lineHtml += escHtml(v);
+        continue;
+      }
       const cls = t === 'KEYWORD' ? 'k' : t === 'STRING' ? 's' :
         t === 'NUMBER' ? 'n' : t === 'COMMENT' ? 'c' : 'nm';
       lineHtml += `<span class="${cls}">${escHtml(v)}</span>`;
@@ -679,8 +683,7 @@ function renderShelf(){
 }
 
 function tokenizeLine(raw){
-  const toks = tokenize(raw);
-  return toks.filter(tk => tk[0] !== 'WS');
+  return tokenize(raw);
 }
 
 function escHtml(s){
