@@ -420,7 +420,7 @@ function buildBoard(){
   const size = pad * 2 + u * n;
   const svg = $('board');
   svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
-  $('cornerTL').textContent = `GRID ${n + 1}×${n + 1} · SCALE 1:1`;
+  $('cornerTL').textContent = `DOTS ${n + 1}×${n + 1} · CELLS ${n}×${n} · SCALE 1:1`;
   $('drawNo').textContent = `DRAWING NO. DB-${n}×${n} · DOTS AND BOXES · SHEET 1/1`;
   let s = `<defs>
     <pattern id="hWhite" width="9" height="9" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
