@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="day">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>邮局 · SQL 分拣台 SORTIERER</title>
+<style>
+:root{
+  --paper:#f3efe3; --paper2:#ece6d5; --ink:#2b2823; --ink2:#5c554a;
+  --post:#e3b31f; --post-deep:#b8920f; --stamp:#c73a2e;
+  --teal:#2a7a74; --line:#c9c0aa; --shelf:#d9d1ba;
+  --card:#f8f5ea; --steel:#8f8877;
+  --bright:#2b2823; /* 亮态正文 */
+  --fs-1:2.4rem; --fs-2:1.15rem; --fs-3:.92rem; --fs-4:.78rem;
+  --mono:'JetBrains Mono','SF Mono',Menlo,Consolas,monospace;
+  --sans:'Inter','HarmonyOS Sans SC','PingFang SC','MiSans','Microsoft YaHei',sans-serif;
+}
+[data-theme=night]{
+  --paper:#1d2126; --paper2:#171b20; --ink:#e8e2d2; --ink2:#98917f;
+  --post:#e8a13d; --post-deep:#c7862a; --stamp:#d4503f;
+  --teal:#4aa39a; --line:#39414b; --shelf:#2a3138;
+  --card:#22282e; --steel:#565e68;
+  --bright:#e8e2d2;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{height:100%}
+body{min-height:100%;background:var(--paper);color:var(--ink);font-family:var(--sans);
+  transition:background .3s,color .3s}
+.wrap{max-width:1280px;margin:0 auto;padding:22px 26px 60px}
+
+/* ---------- 头部：邮局招牌 ---------- */
+header{display:flex;align-items:stretch;gap:0;border:2.5px solid var(--ink);
+  background:var(--card);position:relative;box-shadow:4px 4px 0 rgba(43,40,35,.16)}
+.brandmark{background:var(--post);width:118px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:6px;border-right:2.5px solid var(--ink);flex:none}
+.brandmark svg{width:52px;height:52px}
+.brandmark .zipp{font-family:var(--mono);font-size:.68rem;font-weight:700;letter-spacing:.14em;color:#1e1a12}
+.headmain{flex:1;min-width:0;padding:16px 22px 14px}
+.headmain h1{font-size:var(--fs-1);font-weight:800;letter-spacing:.06em;line-height:1.08}
+.headmain .de{font-family:var(--mono);font-size:.72rem;letter-spacing:.34em;color:var(--ink2);
+  margin-top:7px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbtns{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:14px 18px;flex:none}
+button{font-family:inherit;cursor:pointer;color:inherit}
+.hbtn{border:1.8px solid var(--ink);background:var(--card);font-family:var(--mono);
+  font-size:.78rem;font-weight:700;letter-spacing:.1em;padding:9px 16px;
+  transition:transform .15s,box-shadow .15s}
+.hbtn:hover{background:var(--post)}
+.hbtn:active{transform:translate(2px,2px)}
+.hbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+
+/* 邮票齿孔饰条 */
+.perf{height:14px;margin:10px 0 18px;
+  background:radial-gradient(circle at 7px 7px, var(--paper) 4.2px, var(--ink) 4.4px, transparent 5px);
+  background-size:18px 14px;background-position:0 0;opacity:.55}
+
+/* ---------- 主区 ---------- */
+main{display:grid;grid-template-columns:minmax(0,1.06fr) 236px minmax(0,1.34fr);gap:18px;align-items:start}
+.panel{border:2px solid var(--ink);background:var(--card);position:relative}
+.panel .cap{display:flex;justify-content:space-between;align-items:center;
+  border-bottom:2px solid var(--ink);background:var(--post);color:#1e1a12;padding:7px 14px}
+[data-theme=night] .panel .cap{background:var(--post);color:#1a1408}
+.panel .cap b{font-family:var(--mono);font-size:.8rem;font-weight:800;letter-spacing:.16em}
+.panel .cap .no{font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;opacity:.75}
+
+/* 交寄台 */
+textarea{width:100%;height:430px;resize:vertical;border:0;outline:0;background:transparent;
+  color:var(--ink);font-family:var(--mono);font-size:.86rem;line-height:1.72;
+  padding:14px 16px;display:block;tab-size:2}
+textarea::placeholder{color:var(--ink2);opacity:.75}
+.sendfoot{border-top:1.5px dashed var(--line);padding:9px 14px;display:flex;
+  justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.counts{font-family:var(--mono);font-size:.7rem;color:var(--ink2);letter-spacing:.06em}
+.stamps{display:flex;gap:7px;flex-wrap:wrap}
+.stampchip{border:1.4px solid var(--ink);background:transparent;font-family:var(--mono);
+  font-size:.66rem;padding:4px 9px;letter-spacing:.05em;transition:background .15s}
+.stampchip:hover{background:var(--post)}
+.stampchip:focus-visible{outline:3px solid var(--teal);outline-offset:1px}
+
+/* 分拣机 */
+.machine{display:flex;flex-direction:column;gap:0;border:2px solid var(--ink);background:var(--card)}
+.machine .dial{padding:16px 16px 10px}
+.machine .dial .lbl{font-family:var(--mono);font-size:.66rem;letter-spacing:.2em;color:var(--ink2);margin-bottom:9px}
+.modelever{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink)}
+.modelever button{padding:11px 6px;background:transparent;border:0;font-family:var(--mono);
+  font-size:.74rem;font-weight:700;letter-spacing:.08em;color:var(--ink2)}
+.modelever button+button{border-left:2px solid var(--ink)}
+.modelever button[aria-pressed=true]{background:var(--post);color:#1e1a12}
+.modelever button:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}
+.modenote{font-family:var(--mono);font-size:.64rem;color:var(--ink2);margin-top:7px;letter-spacing:.04em;min-height:2.2em;line-height:1.6}
+.bigsort{margin:6px 16px 14px;border:2.5px solid var(--ink);background:var(--post);
+  color:#1e1a12;font-family:var(--mono);font-size:1rem;font-weight:800;letter-spacing:.28em;
+  padding:15px 8px;box-shadow:3px 3px 0 rgba(43,40,35,.22);transition:transform .13s,box-shadow .13s}
+.bigsort:hover{filter:brightness(1.05)}
+.bigsort:active{transform:translate(3px,3px);box-shadow:0 0 0 rgba(0,0,0,0)}
+.bigsort:focus-visible{outline:3px solid var(--stamp);outline-offset:2px}
+.gauge{border-top:1.5px dashed var(--line);padding:11px 16px 14px;display:grid;gap:6px}
+.gauge .g{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.7rem;
+  letter-spacing:.05em;color:var(--ink2);font-variant-numeric:tabular-nums}
+.gauge .g b{color:var(--ink);font-weight:700}
+.gauge .g .hot{color:var(--stamp);font-weight:700}
+
+/* 出件格架 */
+.shelf .body{position:relative;min-height:430px}
+.slots{padding:12px 0 14px;font-family:var(--mono);font-size:.8rem;line-height:1.78;
+  overflow:auto;max-height:560px;counter-reset:slot}
+.slot{display:flex;gap:0;align-items:baseline;padding:0 12px 0 0;animation:slotin .22s cubic-bezier(.2,.9,.3,1) both}
+.slot:nth-child(1){animation-delay:.02s}
+@keyframes slotin{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+.slot .sn{flex:none;width:44px;text-align:right;padding-right:12px;color:var(--ink2);
+  font-size:.64rem;opacity:.7;user-select:none;font-variant-numeric:tabular-nums}
+.slot .code{white-space:pre-wrap;word-break:break-all;min-width:0}
+.k{background:var(--post);color:#1e1a12;font-weight:700;padding:0 4px;letter-spacing:.03em}
+.s{color:var(--teal)}
+.n{color:var(--stamp);font-variant-numeric:tabular-nums}
+.c{color:var(--ink2);font-style:italic}
+.p{color:var(--ink)}
+.nm{color:var(--ink)}
+.empty{padding:60px 26px;color:var(--ink2);font-size:.92rem;line-height:2;text-align:center}
+.empty .glyph{font-family:var(--mono);font-size:2rem;letter-spacing:.3em;display:block;margin-bottom:12px;opacity:.5}
+
+/* 统计/出件脚注 */
+.shelffoot{border-top:1.5px dashed var(--line);padding:9px 14px;display:flex;
+  justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.acts{display:flex;gap:7px;flex-wrap:wrap}
+
+/* 邮戳（复制成功） */
+.postmark{position:absolute;right:16px;bottom:14px;width:92px;height:92px;border-radius:50%;
+  border:2.5px solid var(--stamp);color:var(--stamp);display:none;align-items:center;justify-content:center;
+  flex-direction:column;transform:rotate(-11deg);pointer-events:none;background:transparent;z-index:5}
+.postmark.show{display:flex;animation:stampin .3s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes stampin{from{opacity:0;transform:rotate(-11deg) scale(1.7)}to{opacity:1;transform:rotate(-11deg) scale(1)}}
+.postmark .a{font-size:.6rem;letter-spacing:.2em;font-weight:800}
+.postmark .b{font-family:var(--mono);font-size:.56rem;letter-spacing:.12em;margin-top:3px}
+.postmark .d{font-family:var(--mono);font-size:.5rem;margin-top:2px;opacity:.8}
+.postmark::before{content:'';position:absolute;inset:5px;border:1px dashed var(--stamp);border-radius:50%;opacity:.7}
+
+/* 无法投递告示 */
+.undeliver{display:none;margin:14px 16px;border:2px solid var(--stamp);padding:10px 14px;
+  color:var(--stamp);font-family:var(--mono);font-size:.72rem;line-height:1.7;letter-spacing:.04em}
+.undeliver.show{display:block;animation:slotin .2s both}
+.undeliver b{letter-spacing:.2em}
+
+/* 规程弹层 */
+.veil{position:fixed;inset:0;background:rgba(24,20,12,.5);display:none;z-index:20;
+  align-items:center;justify-content:center;padding:20px}
+.veil.show{display:flex}
+.doc{width:min(680px,100%);max-height:82vh;overflow:auto;border:2.5px solid var(--ink);
+  background:var(--card);padding:26px 30px;box-shadow:6px 6px 0 rgba(43,40,35,.25)}
+.doc h2{font-size:1.3rem;letter-spacing:.1em;border-bottom:2px solid var(--ink);padding-bottom:10px;margin-bottom:14px}
+.doc h3{font-family:var(--mono);font-size:.8rem;letter-spacing:.16em;margin:16px 0 6px;color:var(--stamp)}
+.doc p,.doc li{font-size:.88rem;line-height:1.9;color:var(--ink)}
+.doc ul{padding-left:1.3em}
+.doc .closebar{text-align:right;margin-top:18px}
+
+footer{margin-top:26px;font-family:var(--mono);font-size:.66rem;letter-spacing:.12em;
+  color:var(--ink2);display:flex;gap:18px;flex-wrap:wrap}
+
+@media (max-width:1080px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.machine{grid-column:1/-1;flex-direction:row}.machine .dial{flex:1}.bigsort{margin:16px;flex:none;align-self:center}.gauge{flex:1;border-top:0;border-left:1.5px dashed var(--line)}}
+@media (max-width:760px){
+  main{grid-template-columns:minmax(0,1fr)}
+  .machine{flex-direction:column}
+  .gauge{border-left:0;border-top:1.5px dashed var(--line)}
+  textarea{height:300px}
+  .brandmark{width:76px}.brandmark svg{width:34px;height:34px}
+  .headmain h1{font-size:1.5rem}
+  .wrap{padding:14px 12px 40px}
+  .headmain .de{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brandmark" aria-hidden="true">
+    <svg viewBox="0 0 48 48" fill="none" stroke="#1e1a12" stroke-width="2.6">
+      <rect x="4" y="14" width="40" height="26" rx="2"/>
+      <path d="M4 20 L24 34 L44 20"/>
+      <path d="M14 14 v-4 h6 v4 M28 10 h6 v4 h-6z" stroke-width="2"/>
+    </svg>
+    <span class="zipp">66 · BZ</span>
+  </div>
+  <div class="headmain">
+    <h1>邮局 · SQL 分拣台</h1>
+    <div class="de">SORTIERER · SQL BRIEFSORTIERUNG · HALL 3 · GANG 12</div>
+  </div>
+  <div class="hbtns">
+    <button class="hbtn" id="btnHelp">分拣规程</button>
+    <button class="hbtn" id="btnTheme" aria-label="切换布光">夜班灯</button>
+  </div>
+</header>
+<div class="perf" aria-hidden="true"></div>
+
+<main>
+  <section class="panel" aria-label="交寄台">
+    <div class="cap"><b>交寄台 · EINLIEFERUNG</b><span class="no">SCHALTER 04</span></div>
+    <textarea id="inbox" spellcheck="false" placeholder="把待分拣的 SQL 粘到这里——多行、压缩、乱排都收。"></textarea>
+    <div class="sendfoot">
+      <span class="counts" id="inboxMeta">0 字 · 0 行</span>
+      <div class="stamps" role="group" aria-label="样件">
+        <button class="stampchip" data-sample="0">样件·订单日报</button>
+        <button class="stampchip" data-sample="1">样件·建台单</button>
+        <button class="stampchip" data-sample="2">样件·对账更新</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="machine" aria-label="分拣机">
+    <div class="dial">
+      <div class="lbl">分拣方式 · MODUS</div>
+      <div class="modelever" role="group" aria-label="分拣方式">
+        <button id="modeFmt" aria-pressed="true">誊清</button>
+        <button id="modePack" aria-pressed="false">打捆</button>
+      </div>
+      <div class="modenote" id="modeNote">誊清：关键字大写、块头换行、条件独行、逗号竖列、子查询缩进。</div>
+    </div>
+    <button class="bigsort" id="btnSort">分 拣</button>
+    <div class="gauge" id="gauge">
+      <div class="g"><span>件数 · 语句</span><b id="gStmts">—</b></div>
+      <div class="g"><span>行数</span><b id="gLines">—</b></div>
+      <div class="g"><span>词元</span><b id="gToks">—</b></div>
+      <div class="g"><span>分拣耗时</span><b id="gMs">—</b></div>
+      <div class="g"><span>查验</span><b id="gCheck">待交寄</b></div>
+    </div>
+  </section>
+
+  <section class="panel shelf" aria-label="出件格架">
+    <div class="cap"><b>出件格架 · AUSGANG</b><span class="no">FACH 01–∞</span></div>
+    <div class="body">
+      <div class="empty" id="emptyShelf"><span class="glyph">···</span>格架空着——交寄一段 SQL，这里出规整的件。</div>
+      <div class="slots" id="slots" hidden></div>
+      <div class="undeliver" id="undeliver"></div>
+      <div class="postmark" id="postmark" aria-hidden="true">
+        <span class="a">已发运</span><span class="b">VERSANDT</span><span class="d" id="pmDate"></span>
+      </div>
+    </div>
+    <div class="shelffoot">
+      <span class="counts" id="shelfMeta">未分拣</span>
+      <div class="acts">
+        <button class="stampchip" id="btnCopy">抄录出件</button>
+        <button class="stampchip" id="btnDl">出件单 .sql</button>
+        <button class="stampchip" id="btnClear">退件</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>◇ BUNDESPOST-SORTIERUNG · 关键字按词表盖章，字符串原样保送</span>
+  <span>词表对齐 sqlparse 0.6.1 · 全程本机分拣零上传</span>
+</footer>
+</div>
+
+<div class="veil" id="veil" role="dialog" aria-modal="true" aria-labelledby="docTitle">
+  <div class="doc">
+    <h2 id="docTitle">分拣规程 · SORTIERORDNUNG</h2>
+    <h3>§1 交寄</h3>
+    <p>左侧交寄台收单条或多条 SQL（以分号分隔）。压缩成一行的、排版混乱的、大小写混杂的一律收件，不挑品相。</p>
+    <h3>§2 誊清</h3>
+    <ul>
+      <li>关键字按词表改大写盖章；字符串、数字、标识符原样保送，一字不动。</li>
+      <li>SELECT、FROM、WHERE 等块头独占一行；JOIN 另起一行对齐；AND / OR 条件独行缩进。</li>
+      <li>列清单与建台定义采用尾随逗号竖列；IN 清单与函数参数贴身不打散；BETWEEN 的 AND 不拆行。</li>
+      <li>子查询整体缩进一层，闭括号落回原位。</li>
+    </ul>
+    <h3>§3 打捆</h3>
+    <p>每条语句压成一行：注释丢弃、空白归一、关键字照旧大写——发往日志或配置最省邮资。</p>
+    <h3>§4 查验与无法投递</h3>
+    <p>交寄前查验括号是否闭合、引号字符串是否封口。查不出主语句、括号失衡或字符串未封口的，盖「无法投递」章退回寄件人。</p>
+    <h3>§5 保送范围</h3>
+    <p>本台只做词法级分拣与排版，不解析语义、不执行语句、不连任何数据库——全程在大厅内完成，零上传。</p>
+    <div class="closebar"><button class="hbtn" id="btnClose">阅毕归档</button></div>
+  </div>
+</div>
+
+<script>
+/* ==================== 词表（由 sqlparse 0.6.1 keywords 导出，脚本注入） ==================== */
+const WORDMAP = {"SELECT": "K", "INSERT": "K", "DELETE": "K", "UPDATE": "K", "UPSERT": "K", "REPLACE": "K", "MERGE": "K", "DROP": "K", "CREATE": "K", "ALTER": "K", "TRUNCATE": "K", "GRANT": "K", "REVOKE": "K", "WHERE": "K", "FROM": "K", "INNER": "K", "JOIN": "K", "STRAIGHT_JOIN": "K", "AND": "K", "OR": "K", "LIKE": "K", "ON": "K", "IN": "K", "SET": "K", "BY": "K", "GROUP": "K", "ORDER": "K", "LEFT": "K", "OUTER": "K", "FULL": "K", "IF": "K", "END": "K", "THEN": "K", "LOOP": "K", "AS": "K", "ELSE": "K", "FOR": "K", "WHILE": "K", "CASE": "K", "WHEN": "K", "MIN": "K", "MAX": "K", "DISTINCT": "K", "ARCHIVE": "K", "ARCHIVELOG": "K", "BACKUP": "K", "BECOME": "K", "BLOCK": "K", "BODY": "K", "CANCEL": "K", "CHANGE": "K", "COMPILE": "K", "CONTENTS": "K", "CONTROLFILE": "K", "DATAFILE": "K", "DBA": "K", "DISMOUNT": "K", "DOUBLE": "K", "DUMP": "K", "ELSIF": "K", "EVENTS": "K", "EXCEPTIONS": "K", "EXPLAIN": "K", "EXTENT": "K", "EXTERNALLY": "K", "FLUSH": "K", "FREELIST": "K", "FREELISTS": "K", "INDICATOR": "K", "INITRANS": "K", "INSTANCE": "K", "LAYER": "K", "LINK": "K", "LISTS": "K", "LOGFILE": "K", "MANAGE": "K", "MANUAL": "K", "MAXDATAFILES": "K", "MAXINSTANCES": "K", "MAXLOGFILES": "K", "MAXLOGHISTORY": "K", "MAXLOGMEMBERS": "K", "MAXTRANS": "K", "MINEXTENTS": "K", "MODULE": "K", "MOUNT": "K", "NOARCHIVELOG": "K", "NOCACHE": "K", "NOCYCLE": "K", "NOMAXVALUE": "K", "NOMINVALUE": "K", "NOORDER": "K", "NORESETLOGS": "K", "NORMAL": "K", "NOSORT": "K", "OPTIMAL": "K", "OWN": "K", "PACKAGE": "K", "PARALLEL": "K", "PCTINCREASE": "K", "PCTUSED": "K", "PLAN": "K", "PRIVATE": "K", "PROFILE": "K", "QUOTA": "K", "RECOVER": "K", "RESETLOGS": "K", "RESTRICTED": "K", "REUSE": "K", "ROLES": "K", "SAVEPOINT": "K", "SCN": "K", "SECTION": "K", "SEGMENT": "K", "SHARED": "K", "SNAPSHOT": "K", "SORT": "K", "STATEMENT_ID": "K", "STOP": "K", "SWITCH": "K", "TABLES": "K", "TABLESPACE": "K", "THREAD": "K", "TIME": "K", "TRACING": "K", "TRANSACTION": "K", "TRIGGERS": "K", "UNLIMITED": "K", "UNLOCK": "K", "ROW": "K", "CONFLICT": "K", "WINDOW": "K", "PARTITION": "K", "ATTACH": "K", "DETACH": "K", "OVER": "K", "PERFORM": "K", "NOTICE": "K", "PLPGSQL": "K", "INHERIT": "K", "INDEXES": "K", "ON_ERROR_STOP": "K", "EXTENSION": "K", "BYTEA": "K", "BIGSERIAL": "K", "BIT VARYING": "K", "BOX": "K", "CHARACTER": "N", "CHARACTER VARYING": "K", "CIDR": "K", "CIRCLE": "K", "DOUBLE PRECISION": "K", "INET": "K", "JSON": "K", "JSONB": "K", "LINE": "K", "LSEG": "K", "MACADDR": "K", "MONEY": "K", "PATH": "K", "PG_LSN": "K", "POINT": "K", "POLYGON": "K", "SMALLSERIAL": "K", "TSQUERY": "K", "TSVECTOR": "K", "TXID_SNAPSHOT": "K", "UUID": "K", "XML": "K", "EXPLODE": "K", "DIRECTORY": "K", "DISTRIBUTE": "K", "INCLUDE": "K", "LOCATE": "K", "OVERWRITE": "K", "POSEXPLODE": "K", "ARRAY_CONTAINS": "K", "CMP": "K", "COLLECT_LIST": "K", "CONCAT": "K", "CONDITION": "K", "DATE_ADD": "K", "DATE_SUB": "K", "DECODE": "K", "DBMS_OUTPUT": "K", "ELEMENTS": "K", "EXCHANGE": "K", "EXTENDED": "K", "FLOOR": "K", "FOLLOWING": "K", "FROM_UNIXTIME": "K", "FTP": "K", "HOUR": "K", "INLINE": "K", "INSTR": "K", "LEN": "K", "MAP": "K", "MAXELEMENT": "K", "MAXINDEX": "K", "MAX_PART_DATE": "K", "MAX_PART_INT": "K", "MAX_PART_STRING": "K", "MINELEMENT": "K", "MININDEX": "K", "MIN_PART_DATE": "K", "MIN_PART_INT": "K", "MIN_PART_STRING": "K", "NOW": "K", "NVL": "K", "NVL2": "K", "PARSE_URL_TUPLE": "K", "PART_LOC": "K", "PART_COUNT": "K", "PART_COUNT_BY": "K", "PRINT": "K", "PUT_LINE": "K", "RANGE": "K", "REDUCE": "K", "REGEXP_REPLACE": "K", "RESIGNAL": "K", "RTRIM": "K", "SIGN": "K", "SIGNAL": "K", "SIN": "K", "SPLIT": "K", "SQRT": "K", "STACK": "K", "STR": "K", "STRING": "N", "STRUCT": "N", "SUBSTR": "K", "SUMMARY": "K", "TBLPROPERTIES": "K", "TIMESTAMP": "K", "TIMESTAMP_ISO": "K", "TO_CHAR": "K", "TO_DATE": "K", "TO_TIMESTAMP": "K", "TRUNC": "K", "UNBOUNDED": "K", "UNIQUEJOIN": "K", "UNIX_TIMESTAMP": "K", "UTC_TIMESTAMP": "K", "VIEWS": "K", "EXIT": "K", "BREAK": "K", "LEAVE": "K", "DISTINCTROW": "K", "ACCOUNT": "K", "GSCLUSTER": "K", "ISSUE": "K", "ORGANIZATION": "K", "PIVOT": "K", "QUALIFY": "K", "REGEXP": "K", "RLIKE": "K", "SAMPLE": "K", "TRY_CAST": "K", "UNPIVOT": "K", "VARIANT": "N", "ASSERT_ROWS_MODIFIED": "K", "DEFINE": "K", "ENUM": "K", "HASH": "K", "LOOKUP": "K", "PRECEDING": "K", "PROTO": "K", "RESPECT": "K", "TABLESAMPLE": "K", "BIGNUMERIC": "N", "ABORT": "K", "ABS": "K", "ABSOLUTE": "K", "ACCESS": "K", "ADA": "K", "ADD": "K", "ADMIN": "K", "AFTER": "K", "AGGREGATE": "K", "ALIAS": "K", "ALL": "K", "ALLOCATE": "K", "ANALYSE": "K", "ANALYZE": "K", "ANY": "K", "ARRAYLEN": "K", "ARE": "K", "ASENSITIVE": "K", "ASSERTION": "K", "ASSIGNMENT": "K", "ASYMMETRIC": "K", "AT": "K", "ATOMIC": "K", "AUDIT": "K", "AUTHORIZATION": "K", "AUTO_INCREMENT": "K", "AVG": "K", "BACKWARD": "K", "BEFORE": "K", "BEGIN": "K", "BETWEEN": "K", "BITVAR": "K", "BIT_LENGTH": "K", "BOTH": "K", "BREADTH": "K", "CACHE": "K", "CALL": "K", "CALLED": "K", "CARDINALITY": "K", "CASCADE": "K", "CASCADED": "K", "CAST": "K", "CATALOG": "K", "CATALOG_NAME": "K", "CHAIN": "K", "CHARACTERISTICS": "K", "CHARACTER_LENGTH": "K", "CHARACTER_SET_CATALOG": "K", "CHARACTER_SET_NAME": "K", "CHARACTER_SET_SCHEMA": "K", "CHAR_LENGTH": "K", "CHARSET": "K", "CHECK": "K", "CHECKED": "K", "CHECKPOINT": "K", "CLASS": "K", "CLASS_ORIGIN": "K", "CLOB": "K", "CLOSE": "K", "CLUSTER": "K", "COALESCE": "K", "COBOL": "K", "COLLATE": "K", "COLLATION": "K", "COLLATION_CATALOG": "K", "COLLATION_NAME": "K", "COLLATION_SCHEMA": "K", "COLLECT": "K", "COLUMN": "K", "COLUMN_NAME": "K", "COMPRESS": "K", "COMMAND_FUNCTION": "K", "COMMAND_FUNCTION_CODE": "K", "COMMENT": "K", "COMMIT": "K", "COMMITTED": "K", "COMPLETION": "K", "CONCURRENTLY": "K", "CONDITION_NUMBER": "K", "CONNECT": "K", "CONNECTION": "K", "CONNECTION_NAME": "K", "CONSTRAINT": "K", "CONSTRAINTS": "K", "CONSTRAINT_CATALOG": "K", "CONSTRAINT_NAME": "K", "CONSTRAINT_SCHEMA": "K", "CONSTRUCTOR": "K", "CONTAINS": "K", "CONTINUE": "K", "CONVERSION": "K", "CONVERT": "K", "COPY": "K", "CORRESPONDING": "K", "COUNT": "K", "CREATEDB": "K", "CREATEUSER": "K", "CROSS": "K", "CUBE": "K", "CURRENT": "K", "CURRENT_DATE": "K", "CURRENT_PATH": "K", "CURRENT_ROLE": "K", "CURRENT_TIME": "K", "CURRENT_TIMESTAMP": "K", "CURRENT_USER": "K", "CURSOR": "K", "CURSOR_NAME": "K", "CYCLE": "K", "DATA": "K", "DATABASE": "K", "DATETIME_INTERVAL_CODE": "K", "DATETIME_INTERVAL_PRECISION": "K", "DAY": "K", "DEALLOCATE": "K", "DECLARE": "K", "DEFAULT": "K", "DEFAULTS": "K", "DEFERRABLE": "K", "DEFERRED": "K", "DEFINED": "K", "DEFINER": "K", "DELIMITER": "K", "DELIMITERS": "K", "DEREF": "K", "DESCRIBE": "K", "DESCRIPTOR": "K", "DESTROY": "K", "DESTRUCTOR": "K", "DETERMINISTIC": "K", "DIAGNOSTICS": "K", "DICTIONARY": "K", "DISABLE": "K", "DISCONNECT": "K", "DISPATCH": "K", "DO": "K", "DOMAIN": "K", "DYNAMIC": "K", "DYNAMIC_FUNCTION": "K", "DYNAMIC_FUNCTION_CODE": "K", "EACH": "K", "ENABLE": "K", "ENCODING": "K", "ENCRYPTED": "K", "END-EXEC": "K", "ENGINE": "K", "EQUALS": "K", "ESCAPE": "K", "EVERY": "K", "EXCEPT": "K", "EXCEPTION": "K", "EXCLUDING": "K", "EXCLUSIVE": "K", "EXEC": "K", "EXECUTE": "K", "EXISTING": "K", "EXISTS": "K", "EXTERNAL": "K", "EXTRACT": "K", "FALSE": "K", "FETCH": "K", "FILE": "K", "FINAL": "K", "FIRST": "K", "FORCE": "K", "FOREACH": "K", "FOREIGN": "K", "FORTRAN": "K", "FORWARD": "K", "FOUND": "K", "FREE": "K", "FREEZE": "K", "FUNCTION": "K", "GENERAL": "K", "GENERATED": "K", "GET": "K", "GLOBAL": "K", "GO": "K", "GOTO": "K", "GRANTED": "K", "GROUPING": "K", "HAVING": "K", "HIERARCHY": "K", "HOLD": "K", "HOST": "K", "IDENTIFIED": "K", "IDENTITY": "K", "IGNORE": "K", "ILIKE": "K", "IMMEDIATE": "K", "IMMUTABLE": "K", "IMPLEMENTATION": "K", "IMPLICIT": "K", "INCLUDING": "K", "INCREMENT": "K", "INDEX": "K", "INFIX": "K", "INHERITS": "K", "INITIAL": "K", "INITIALIZE": "K", "INITIALLY": "K", "INOUT": "K", "INPUT": "K", "INSENSITIVE": "K", "INSTANTIABLE": "K", "INSTEAD": "K", "INTERSECT": "K", "INTO": "K", "INVOKER": "K", "IS": "K", "ISNULL": "K", "ISOLATION": "K", "ITERATE": "K", "KEY": "K", "KEY_MEMBER": "K", "KEY_TYPE": "K", "LANCOMPILER": "K", "LANGUAGE": "K", "LARGE": "K", "LAST": "K", "LATERAL": "K", "LEADING": "K", "LENGTH": "K", "LESS": "K", "LEVEL": "K", "LIMIT": "K", "LISTEN": "K", "LOAD": "K", "LOCAL": "K", "LOCALTIME": "K", "LOCALTIMESTAMP": "K", "LOCATION": "K", "LOCATOR": "K", "LOCK": "K", "LOWER": "K", "MATCH": "K", "MATERIALIZED": "K", "MAXEXTENTS": "K", "MAXVALUE": "K", "MESSAGE_LENGTH": "K", "MESSAGE_OCTET_LENGTH": "K", "MESSAGE_TEXT": "K", "METHOD": "K", "MINUTE": "K", "MINUS": "K", "MINVALUE": "K", "MOD": "K", "MODE": "K", "MODIFIES": "K", "MODIFY": "K", "MONTH": "K", "MORE": "K", "MOVE": "K", "MUMPS": "K", "NAMES": "K", "NATIONAL": "K", "NATURAL": "K", "NCHAR": "K", "NCLOB": "K", "NEW": "K", "NEXT": "K", "NO": "K", "NOAUDIT": "K", "NOCOMPRESS": "K", "NOCREATEDB": "K", "NOCREATEUSER": "K", "NONE": "K", "NOT": "K", "NOTFOUND": "K", "NOTHING": "K", "NOTIFY": "K", "NOTNULL": "K", "NOWAIT": "K", "NULL": "K", "NULLABLE": "K", "NULLIF": "K", "OBJECT": "K", "OCTET_LENGTH": "K", "OF": "K", "OFF": "K", "OFFLINE": "K", "OFFSET": "K", "OIDS": "K", "OLD": "K", "ONLINE": "K", "ONLY": "K", "OPEN": "K", "OPERATION": "K", "OPERATOR": "K", "OPTION": "K", "OPTIONS": "K", "ORDINALITY": "K", "OUT": "K", "OUTPUT": "K", "OVERLAPS": "K", "OVERLAY": "K", "OVERRIDING": "K", "OWNER": "K", "QUARTER": "K", "PAD": "K", "PARAMETER": "K", "PARAMETERS": "K", "PARAMETER_MODE": "K", "PARAMETER_NAME": "K", "PARAMETER_ORDINAL_POSITION": "K", "PARAMETER_SPECIFIC_CATALOG": "K", "PARAMETER_SPECIFIC_NAME": "K", "PARAMETER_SPECIFIC_SCHEMA": "K", "PARTIAL": "K", "PASCAL": "K", "PCTFREE": "K", "PENDANT": "K", "PLACING": "K", "PLI": "K", "POSITION": "K", "POSTFIX": "K", "PRECISION": "K", "PREFIX": "K", "PREORDER": "K", "PREPARE": "K", "PRESERVE": "K", "PRIMARY": "K", "PRIOR": "K", "PRIVILEGES": "K", "PROCEDURAL": "K", "PROCEDURE": "K", "PUBLIC": "K", "RAISE": "K", "RAW": "K", "READ": "K", "READS": "K", "RECHECK": "K", "RECURSIVE": "K", "REF": "K", "REFERENCES": "K", "REFERENCING": "K", "REINDEX": "K", "RELATIVE": "K", "RENAME": "K", "REPEATABLE": "K", "RESET": "K", "RESOURCE": "K", "RESTART": "K", "RESTRICT": "K", "RESULT": "K", "RETURN": "K", "RETURNED_LENGTH": "K", "RETURNED_OCTET_LENGTH": "K", "RETURNED_SQLSTATE": "K", "RETURNING": "K", "RETURNS": "K", "RIGHT": "K", "ROLE": "K", "ROLLBACK": "K", "ROLLUP": "K", "ROUTINE": "K", "ROUTINE_CATALOG": "K", "ROUTINE_NAME": "K", "ROUTINE_SCHEMA": "K", "ROWS": "K", "ROW_COUNT": "K", "ROW_FORMAT": "K", "RULE": "K", "SAVE_POINT": "K", "SCALE": "K", "SCHEMA": "K", "SCHEMA_NAME": "K", "SCOPE": "K", "SCROLL": "K", "SEARCH": "K", "SECOND": "K", "SECURITY": "K", "SELF": "K", "SENSITIVE": "K", "SEQUENCE": "K", "SERIALIZABLE": "K", "SERVER_NAME": "K", "SESSION": "K", "SESSION_USER": "K", "SETOF": "K", "SETS": "K", "SHARE": "K", "SHOW": "K", "SIMILAR": "K", "SIMPLE": "K", "SIZE": "K", "SOME": "K", "SOURCE": "K", "SPACE": "K", "SPECIFIC": "K", "SPECIFICTYPE": "K", "SPECIFIC_NAME": "K", "SQL": "K", "SQLBUF": "K", "SQLCODE": "K", "SQLERROR": "K", "SQLEXCEPTION": "K", "SQLSTATE": "K", "SQLWARNING": "K", "STABLE": "K", "START": "K", "STATEMENT": "K", "STATIC": "K", "STATISTICS": "K", "STDIN": "K", "STDOUT": "K", "STORAGE": "K", "STRICT": "K", "STRUCTURE": "K", "STYPE": "K", "SUBCLASS_ORIGIN": "K", "SUBLIST": "K", "SUBSTRING": "K", "SUCCESSFUL": "K", "SUM": "K", "SYMMETRIC": "K", "SYNONYM": "K", "SYSID": "K", "SYSTEM": "K", "SYSTEM_USER": "K", "TABLE": "K", "TABLE_NAME": "K", "TEMP": "K", "TEMPLATE": "K", "TEMPORARY": "K", "TERMINATE": "K", "THAN": "K", "TIMEZONE_HOUR": "K", "TIMEZONE_MINUTE": "K", "TO": "K", "TOAST": "K", "TRAILING": "K", "TRANSATION": "K", "TRANSACTIONS_COMMITTED": "K", "TRANSACTIONS_ROLLED_BACK": "K", "TRANSATION_ACTIVE": "K", "TRANSFORM": "K", "TRANSFORMS": "K", "TRANSLATE": "K", "TRANSLATION": "K", "TREAT": "K", "TRIGGER": "K", "TRIGGER_CATALOG": "K", "TRIGGER_NAME": "K", "TRIGGER_SCHEMA": "K", "TRIM": "K", "TRUE": "K", "TRUSTED": "K", "TYPE": "K", "UID": "K", "UNCOMMITTED": "K", "UNDER": "K", "UNENCRYPTED": "K", "UNION": "K", "UNIQUE": "K", "UNKNOWN": "K", "UNLISTEN": "K", "UNNAMED": "K", "UNNEST": "K", "UNTIL": "K", "UPPER": "K", "USAGE": "K", "USE": "K", "USER": "K", "USER_DEFINED_TYPE_CATALOG": "K", "USER_DEFINED_TYPE_NAME": "K", "USER_DEFINED_TYPE_SCHEMA": "K", "USING": "K", "VACUUM": "K", "VALID": "K", "VALIDATE": "K", "VALIDATOR": "K", "VALUES": "K", "VARIABLE": "K", "VERBOSE": "K", "VERSION": "K", "VIEW": "K", "VOLATILE": "K", "WEEK": "K", "WHENEVER": "K", "WITH": "K", "WITHOUT": "K", "WORK": "K", "WRITE": "K", "YEAR": "K", "ZONE": "K", "ARRAY": "N", "BIGINT": "N", "BINARY": "N", "BIT": "N", "BLOB": "N", "BOOLEAN": "N", "CHAR": "N", "DATE": "N", "DEC": "N", "DECIMAL": "N", "FILE_TYPE": "N", "FLOAT": "N", "INT": "N", "INT8": "N", "INTEGER": "N", "INTERVAL": "N", "LONG": "N", "NATURALN": "N", "NVARCHAR": "N", "NUMBER": "N", "NUMERIC": "N", "PLS_INTEGER": "N", "POSITIVE": "N", "POSITIVEN": "N", "REAL": "N", "ROWID": "N", "ROWLABEL": "N", "ROWNUM": "N", "SERIAL": "N", "SERIAL8": "N", "SIGNED": "N", "SIGNTYPE": "N", "SIMPLE_DOUBLE": "N", "SIMPLE_FLOAT": "N", "SIMPLE_INTEGER": "N", "SMALLINT": "N", "SYS_REFCURSOR": "N", "SYSDATE": "N", "TEXT": "N", "TINYINT": "N", "UNSIGNED": "N", "UROWID": "N", "UTL_FILE": "N", "VARCHAR": "N", "VARCHAR2": "N", "VARYING": "N"};
+
+/* ==================== 样件 ==================== */
+const SAMPLES = [
+"select t1.id, name, dept, salary*12 as annual from users t1 left join dept d on t1.dept_id=d.id where age>18 and city='上海' or vip=1 group by dept having count(*)>2 order by n desc limit 10",
+"create table orders (id bigint primary key, uid bigint not null, amount decimal(12,2) default 0.00, status varchar(16), created timestamp)",
+"update users set last_login = now(), tries = tries + 1 where id = 7 and status <> 'locked'"
+];
+
+/* ==================== 纯函数区 ==================== */
+const RXS = [
+  [/(--|# )\+.*?(\r\n|\r|\n|$)/iy, 'COMMENT'],
+  [/(--|# ).*?(\r\n|\r|\n|$)/iy, 'COMMENT'],
+  [/(\r\n|\r|\n)/iy, 'WS'],
+  [/\s+?/iy, 'WS'],
+  [/:=/iy, 'PUNCT'],
+  [/::/iy, 'PUNCT'],
+  [/\*/iy, 'PUNCT'],
+  [/`(``|[^`])*`/iy, 'NAME'],
+  [/\?/iy, 'NAME'],
+  [/%(\(\w+\))?s/iy, 'NAME'],
+  [/(?<!\w)[$:?]\w+/iy, 'NAME'],
+  [/\\\w+/iy, 'KEYWORD'],
+  [/(CASE|IN|VALUES|USING|FROM|AS)\b/iy, 'KEYWORD'],
+  [/(@|##|#)[A-ZÀ-Ü]\w+/iy, 'NAME'],
+  [/[A-ZÀ-Ü]\w*(?=\s*\.(?!\d))/iy, 'NAME'],
+  [/[A-ZÀ-Ü]\w*(?=\()/iy, 'NAME'],
+  [/-?0x[\dA-F]+/iy, 'NUMBER'],
+  [/-?\d+(\.\d+)?E-?\d+/iy, 'NUMBER'],
+  [/(?![_A-ZÀ-Ü])-?(\d+(\.\d*)|\.\d+)(?![_A-ZÀ-Ü])/iy, 'NUMBER'],
+  [/(?![_A-ZÀ-Ü])-?\d+(?![_A-ZÀ-Ü])/iy, 'NUMBER'],
+  [/'(''|\\'|[^'])*'/iy, 'STRING'],
+  [/"(""|\\"|[^"])*"/iy, 'STRING'],
+  [/(?<![\w\])])(\[[^\]\[]+\])/iy, 'NAME'],
+  [/((LEFT\s+|RIGHT\s+|FULL\s+)?(INNER\s+|OUTER\s+|STRAIGHT\s+)?|(CROSS\s+|NATURAL\s+)?)?JOIN\b/iy, 'KEYWORD'],
+  [/END(\s+IF|\s+LOOP|\s+WHILE|\s+FOR|\s+CASE)?\b/iy, 'KEYWORD'],
+  [/IF\s+(NOT\s+)?EXISTS\b/iy, 'KEYWORD'],
+  [/NOT\s+NULL\b/iy, 'KEYWORD'],
+  [/(ASC|DESC)(\s+NULLS\s+(FIRST|LAST))?\b/iy, 'KEYWORD'],
+  [/(ASC|DESC)\b/iy, 'KEYWORD'],
+  [/NULLS\s+(FIRST|LAST)\b/iy, 'KEYWORD'],
+  [/UNION\s+ALL\b/iy, 'KEYWORD'],
+  [/CREATE(\s+OR\s+REPLACE)?\b/iy, 'KEYWORD'],
+  [/DOUBLE\s+PRECISION\b/iy, 'NAME'],
+  [/GROUP\s+BY\b/iy, 'KEYWORD'],
+  [/ORDER\s+BY\b/iy, 'KEYWORD'],
+  [/PRIMARY\s+KEY\b/iy, 'KEYWORD'],
+  [/HANDLER\s+FOR\b/iy, 'KEYWORD'],
+  [/GO(\s\d+)\b/iy, 'KEYWORD'],
+  [/(NOT\s+)?(LIKE|ILIKE|RLIKE)\b/iy, 'PUNCT'],
+  [/(NOT\s+)?(REGEXP)(\s+(BINARY))?\b/iy, 'PUNCT'],
+  [/[\p{L}\p{N}_][\p{L}\p{N}_$#]*/uy, 'WORD'],
+  [/[;:()\[\],\.]/iy, 'PUNCT'],
+  [/(\->>?|#>>?|@>|<@|\?\|?|\?&|\-|#\-)/iy, 'PUNCT'],
+  [/[<>=~!]+/iy, 'PUNCT'],
+  [/[+\/@#%^&|^-]+/iy, 'PUNCT'],
+];
+const BLOCK_C = /\/\*[\s\S]*?(?:\*\/|$)/;
+
+function tokenize(sql){
+  const toks = [];
+  let i = 0;
+  const n = sql.length;
+  while (i < n){
+    if (sql.startsWith('/*', i)){
+      const m = BLOCK_C.exec(sql.slice(i));
+      toks.push(['COMMENT', m[0]]);
+      i += m[0].length;
+      continue;
+    }
+    let hit = null;
+    for (const [rx, t] of RXS){
+      rx.lastIndex = i;
+      const m = rx.exec(sql);
+      if (m && m.index === i){
+        hit = [m[0], t];
+        break;
+      }
+    }
+    if (!hit){
+      toks.push(['ERROR', sql[i]]);
+      i += 1;
+      continue;
+    }
+    let [val, t] = hit;
+    if (t === 'WORD') t = WORDMAP[val.toUpperCase()] === 'K' ? 'KEYWORD' : 'NAME';
+    toks.push([t, val]);
+    i += val.length;
+  }
+  return toks;
+}
+
+const NEWLINE_HEAD = new Set(['FROM','WHERE','GROUP BY','HAVING','ORDER BY','LIMIT',
+  'OFFSET','FETCH','UNION','UNION ALL','EXCEPT','INTERSECT','VALUES','RETURNING','SET']);
+const HEAD_WORDS = new Set(['SELECT','SET','VALUES','CREATE','INSERT','UPDATE','DELETE']);
+
+function fmtTokens(sql){
+  const out = [];
+  for (const [t, v] of tokenize(sql)){
+    if (t === 'WS') continue;
+    out.push(t === 'KEYWORD' ? [t, v.toUpperCase().split(/\s+/).join(' ')] : [t, v]);
+  }
+  return out;
+}
+
+function spaceBetween(a, b){
+  const [at, av] = a, [bt, bv] = b;
+  if (av === '(' || av === '.' || av === '::' || bv === ')' || bv === '.' || bv === '::') return '';
+  if (bv === '(' && at === 'NAME') return '';
+  if (av === '(') return '';
+  if (av === ',') return ' ';
+  if (bv === ',') return '';
+  if (bv === ';') return '';
+  if (av === ';') return ' ';
+  if ((at === 'PUNCT' && av !== '.' && av !== '::') ||
+      (bt === 'PUNCT' && bv !== '.' && bv !== '::')) return ' ';
+  return ' ';
+}
+
+function renderLine(parts){
+  let s = '';
+  let prev = null;
+  for (const tk of parts){
+    if (prev !== null) s += spaceBetween(prev, tk);
+    s += tk[1];
+    prev = tk;
+  }
+  return s;
+}
+
+function splitStmts(toks){
+  const stmts = [];
+  let cur = [];
+  for (const tk of toks){
+    if (tk[1] === ';'){
+      if (cur.length) stmts.push(cur);
+      cur = [];
+    } else cur.push(tk);
+  }
+  if (cur.length) stmts.push(cur);
+  return stmts;
+}
+
+function compressSql(sql){
+  const out = [];
+  for (const st of splitStmts(fmtTokens(sql))){
+    const clean = st.filter(tk => tk[0] !== 'COMMENT');
+    if (clean.length) out.push(renderLine(clean));
+  }
+  return out.join('\n');
+}
+
+function peekWord(toks, idx){
+  for (let j = idx + 1; j < toks.length; j++){
+    const [t, v] = toks[j];
+    if (t === 'COMMENT') continue;
+    return t === 'KEYWORD' ? v.toUpperCase() : null;
+  }
+  return null;
+}
+
+function formatSql(sql){
+  const lines = [];
+  const toks = fmtTokens(sql);
+  let depth = 0, ind = 0, inlineUntil = -1, pendingBetween = false;
+  let blockInd = 0, lastHead = null;
+  const modes = [];
+  const blockStack = [];
+  let cur = [];
+  const flush = () => {
+    if (renderLine(cur).trim()) lines.push(' '.repeat(ind) + renderLine(cur));
+    cur = [];
+  };
+  for (let idx = 0; idx < toks.length; idx++){
+    const tk = toks[idx];
+    const [t, v] = tk;
+    const V = v.toUpperCase();
+    if (t === 'COMMENT'){
+      flush();
+      for (const raw of v.split('\n')){
+        const ln = raw.trim();
+        if (ln) lines.push(' '.repeat(depth * 2 + 2) + ln);
+      }
+      continue;
+    }
+    if (v === ';'){
+      if (cur.length) cur.push(tk);
+      flush();
+      lines.push(';');
+      lines.push('');
+      ind = depth * 2;
+      continue;
+    }
+    if (t === 'KEYWORD' && HEAD_WORDS.has(V)) lastHead = V;
+    let newline = false, toInd = null;
+    if (t === 'KEYWORD'){
+      if (V === 'SELECT' || NEWLINE_HEAD.has(V)){
+        newline = true; toInd = blockInd;
+      } else if (v.endsWith(' JOIN') || v === 'JOIN'){
+        newline = true; toInd = blockInd + 2;
+      } else if (V === 'AND' || V === 'OR'){
+        if (pendingBetween) pendingBetween = false;
+        else { newline = true; toInd = blockInd + 4; }
+      } else if (V === 'BETWEEN') pendingBetween = true;
+    } else if (v === ','){
+      const mode = modes.length ? modes[modes.length - 1] : null;
+      if (depth > inlineUntil && (mode === 'list' ||
+          (mode === null && (lastHead === 'SELECT' || lastHead === 'SET')))){
+        cur.push(tk);
+        flush();
+        ind = mode === 'list' ? ind : depth * 2 + 2;
+        continue;
+      }
+    } else if (v === '('){
+      depth += 1;
+      const nxt = peekWord(toks, idx);
+      const pv = (cur.length && cur[cur.length - 1][0] === 'KEYWORD')
+        ? cur[cur.length - 1][1].toUpperCase() : null;
+      const prevInd = ind;
+      if (nxt === 'SELECT' || nxt === 'WITH'){
+        modes.push('sub');
+        blockStack.push([blockInd, lastHead]);
+        if (cur.length){ cur.push(tk); flush(); }
+        else { flush(); lines.push(' '.repeat(ind) + '('); }
+        ind = prevInd + 2;
+        blockInd = ind;
+        lastHead = null;
+        continue;
+      }
+      const p2 = cur.length ? cur[cur.length - 1] : null;
+      const p2p = cur.length >= 2 ? cur[cur.length - 2] : null;
+      if (pv === 'IN'){
+        modes.push('inline');
+        inlineUntil = depth;
+      } else if (lastHead === 'VALUES'){
+        modes.push('tuple');
+      } else if ((lastHead === 'CREATE' || lastHead === 'INSERT') &&
+          p2 && p2[0] === 'NAME' && p2p && p2p[0] === 'KEYWORD'){
+        modes.push('list');
+        if (cur.length){ cur.push(tk); flush(); }
+        else { flush(); lines.push(' '.repeat(ind) + '('); }
+        ind = prevInd + 2;
+        continue;
+      } else if (p2 && p2[0] === 'NAME' && (!p2p || p2p[0] !== 'KEYWORD')){
+        modes.push('call');
+      } else {
+        modes.push('plain');
+      }
+    } else if (v === ')'){
+      depth -= 1;
+      const mode = modes.length ? modes.pop() : 'plain';
+      if (mode === 'sub'){
+        [blockInd, lastHead] = blockStack.pop();
+        flush();
+        cur.push(tk);
+        ind = depth * 2;
+        continue;
+      }
+      if (mode === 'list'){
+        flush();
+        lines.push(' '.repeat(depth * 2) + ')');
+        ind = depth * 2;
+        continue;
+      }
+      if (cur.length === 1 && cur[0][1] === '('){
+        cur.push(tk);
+        flush();
+        continue;
+      }
+      cur.push(tk);
+      continue;
+    }
+    if (newline){
+      flush();
+      ind = toInd;
+    }
+    cur.push(tk);
+  }
+  flush();
+  while (lines.length && lines[lines.length - 1] === '') lines.pop();
+  return lines.join('\n');
+}
+
+function checkSql(toks){
+  let depth = 0, ln = 1;
+  const errs = [];
+  let strOpen = null;
+  for (const [t, v] of toks){
+    if (t === 'ERROR'){
+      errs.push(`第 ${ln} 行有认不出的符号「${v}」`);
+    }
+    if (t === 'STRING' && /^['"]/.test(v) && !(/'$/.test(v) || /"$/.test(v))){
+      strOpen = ln;
+    }
+    if (t === 'COMMENT' && v.startsWith('/*') && !v.endsWith('*/')){
+      errs.push(`第 ${ln} 行块注释 /* 没有闭合`);
+    }
+    for (const ch of v){ if (ch === '\n') ln += 1; }
+    if (v === '(') depth += 1;
+    else if (v === ')') depth -= 1;
+    if (depth < 0){ errs.push(`第 ${ln} 行多出一个闭括号 )`); depth = 0; }
+  }
+  if (depth > 0) errs.push(`还有 ${depth} 个括号 ( 没闭合`);
+  if (strOpen !== null) errs.push(`第 ${strOpen} 行的字符串没封口`);
+  return errs;
+}
+
+function highlight(formatted){
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return formatSql(formatted === undefined ? undefined : formatted);
+}
+/* ==================== 纯函数区终 ==================== */
+
+/* ---------- 界面状态 ---------- */
+const state = {
+  mode: 'fmt',       // fmt | pack
+  out: '',           // 当前出件文本
+  tokens: null,
+  stmts: 0, lines: 0, toks: 0, ms: 0,
+  errs: []
+};
+
+const $ = id => document.getElementById(id);
+const inbox = $('inbox');
+
+function refreshInboxMeta(){
+  const v = inbox.value;
+  $('inboxMeta').textContent = `${v.length} 字 · ${v ? v.split('\n').length : 0} 行`;
+}
+inbox.addEventListener('input', refreshInboxMeta);
+
+function setMode(m){
+  state.mode = m;
+  $('modeFmt').setAttribute('aria-pressed', m === 'fmt');
+  $('modePack').setAttribute('aria-pressed', m === 'pack');
+  $('modeNote').textContent = m === 'fmt'
+    ? '誊清：关键字大写、块头换行、条件独行、逗号竖列、子查询缩进。'
+    : '打捆：每条语句压成一行，注释丢弃、空白归一——发日志最省邮资。';
+}
+$('modeFmt').addEventListener('click', () => setMode('fmt'));
+$('modePack').addEventListener('click', () => setMode('pack'));
+
+function sortNow(){
+  const t0 = performance.now();
+  const sql = inbox.value;
+  const toks = tokenize(sql);
+  const errs = checkSql(toks);
+  const out = state.mode === 'fmt' ? formatSql(sql) : compressSql(sql);
+  const ms = performance.now() - t0;
+  const nLines = out ? out.split('\n').length : 0;
+  state.out = out;
+  state.tokens = toks;
+  state.errs = errs;
+  state.stmts = splitStmts(fmtTokens(sql)).length;
+  state.lines = nLines;
+  state.toks = toks.filter(tk => tk[0] !== 'WS').length;
+  state.ms = ms;
+  renderShelf();
+  renderGauge();
+}
+
+function renderShelf(){
+  const slots = $('slots');
+  const empty = $('emptyShelf');
+  const und = $('undeliver');
+  $('postmark').classList.remove('show');
+  if (state.errs.length){
+    und.innerHTML = '<b>无法投递 · UNDELIVERABLE</b><br>' +
+      state.errs.map(e => escHtml(e)).join('<br>');
+    und.classList.add('show');
+    slots.hidden = true;
+    empty.style.display = 'none';
+    $('shelfMeta').textContent = '退回寄件人';
+    return;
+  }
+  und.classList.remove('show');
+  if (!state.out){
+    slots.hidden = true;
+    empty.style.display = '';
+    $('shelfMeta').textContent = '未分拣';
+    return;
+  }
+  empty.style.display = 'none';
+  und.classList.remove('show');
+  const toks = fmtTokens(state.out);
+  let html = '';
+  let row = 0;
+  for (const raw of state.out.split('\n')){
+    row += 1;
+    const lineToks = tokenizeLine(raw);
+    let lineHtml = '';
+    for (const [t, v] of lineToks){
+      const cls = t === 'KEYWORD' ? 'k' : t === 'STRING' ? 's' :
+        t === 'NUMBER' ? 'n' : t === 'COMMENT' ? 'c' : 'nm';
+      lineHtml += `<span class="${cls}">${escHtml(v)}</span>`;
+    }
+    html += `<div class="slot"><span class="sn">${String(row).padStart(2, '0')}</span><span class="code">${lineHtml || '&nbsp;'}</span></div>`;
+  }
+  slots.innerHTML = html;
+  slots.hidden = false;
+  $('shelfMeta').textContent = `已出 ${state.lines} 行 · 落格完成`;
+}
+
+function tokenizeLine(raw){
+  const toks = tokenize(raw);
+  return toks.filter(tk => tk[0] !== 'WS');
+}
+
+function escHtml(s){
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function renderGauge(){
+  const set = (id, v) => { $(id).textContent = v; };
+  if (!inbox.value.trim()){
+    set('gStmts', '—'); set('gLines', '—'); set('gToks', '—'); set('gMs', '—');
+    set('gCheck', '待交寄'); return;
+  }
+  set('gStmts', String(state.stmts));
+  set('gLines', String(state.lines));
+  set('gToks', String(state.toks));
+  set('gMs', state.ms.toFixed(1) + ' ms');
+  set('gCheck', state.errs.length
+    ? `无法投递（${state.errs.length}）`
+    : '可投递 · 括号引号完好');
+  $('gCheck').className = state.errs.length ? 'hot' : '';
+}
+
+$('btnSort').addEventListener('click', sortNow);
+inbox.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); sortNow(); }
+});
+
+document.querySelectorAll('.stampchip[data-sample]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    inbox.value = SAMPLES[parseInt(btn.dataset.sample, 10)];
+    refreshInboxMeta();
+    sortNow();
+  });
+});
+
+$('btnCopy').addEventListener('click', async () => {
+  if (!state.out) return;
+  try{
+    await navigator.clipboard.writeText(state.out);
+  }catch(_){
+    const ta = document.createElement('textarea');
+    ta.value = state.out;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  const pm = $('postmark');
+  $('pmDate').textContent = new Date().toISOString().slice(0, 10).replace(/-/g, '.');
+  pm.classList.remove('show');
+  void pm.offsetWidth;
+  pm.classList.add('show');
+  setTimeout(() => pm.classList.remove('show'), 1600);
+});
+
+$('btnDl').addEventListener('click', () => {
+  if (!state.out) return;
+  const blob = new Blob([state.out + '\n'], {type: 'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'sortiert.sql';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+$('btnClear').addEventListener('click', () => {
+  inbox.value = '';
+  refreshInboxMeta();
+  state.out = '';
+  state.errs = [];
+  renderShelf();
+  renderGauge();
+});
+
+$('btnHelp').addEventListener('click', () => $('veil').classList.add('show'));
+$('btnClose').addEventListener('click', () => $('veil').classList.remove('show'));
+$('veil').addEventListener('click', e => {
+  if (e.target === $('veil')) $('veil').classList.remove('show');
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') $('veil').classList.remove('show');
+});
+
+$('btnTheme').addEventListener('click', () => {
+  const el = document.documentElement;
+  const toNight = el.dataset.theme === 'day';
+  el.dataset.theme = toNight ? 'night' : 'day';
+  $('btnTheme').textContent = toNight ? '白日厅' : '夜班灯';
+});
+
+/* ---------- 校准接口 ---------- */
+window.__rig = {
+  tokenize, fmtTokens, spaceBetween, renderLine, splitStmts,
+  compressSql, formatSql, checkSql, peekWord,
+  state: () => state, sortNow
+};
+
+refreshInboxMeta();
+</script>
+</body>
+</html>
