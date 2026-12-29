@@ -204,7 +204,10 @@ footer{margin-top:24px;font-family:var(--mono);font-size:.64rem;color:var(--ink2
     <h2 id="endTitle">黑胜</h2>
     <p id="endDesc"></p>
     <div class="mv" id="endMv"></div>
-    <button class="hbtn" id="btnAgain">再 弈</button>
+    <div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="hbtn" id="btnReview">收卷复盘</button>
+      <button class="hbtn" id="btnAgain">再 弈</button>
+    </div>
   </div>
 </div>
 
@@ -720,6 +723,7 @@ $('btnWhite').addEventListener('click', () => {
 
 $('btnReset').addEventListener('click', newGame);
 $('btnAgain').addEventListener('click', newGame);
+$('btnReview').addEventListener('click', () => $('veil').classList.remove('show'));
 $('btnTheme').addEventListener('click', () => {
   const el = document.documentElement;
   const toNight = el.dataset.theme === 'day';
