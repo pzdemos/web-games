@@ -754,10 +754,11 @@ document.addEventListener('keydown', e => {
 
 window.__rig = {
   lineLen, pointScore, neighbors, winAt, hasOpenFour, threatCount, pickFor, autoplay,
-  state: () => state, applyMove, checkEnd, newGame, mulberry32,
+  state: () => state, applyMove, checkEnd, newGame, mulberry32, buildBoard,
   PAT, SIZE, DIRS
 };
 
+buildBoard();
 newGame();
 </script>
 </body>
