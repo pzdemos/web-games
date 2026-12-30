@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh" data-theme="noon">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>胜利号 · 海战棋 — HMS VICTORY 1805</title>
+<style>
+/* ========== 流派：特拉法尔加·胜利号炮甲板（1805 皇家海军） ==========
+   正午甲板=浅柚木+海图纸+海蓝舰队+信号红命中章 / 烛光夜战=暗棕+烛金 */
+:root{
+  --fs-1: 29px; --fs-2: 20px; --fs-3: 16px; --fs-4: 13.5px; --fs-5: 11.5px;
+  --serif: 'Noto Serif SC', Georgia, 'Songti SC', 'STSong', serif;
+  --mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+}
+[data-theme="noon"]{
+  --deck:#cdb287; --paper:#eae4cf; --ink:#2e2a24; --ink-soft:#6a5f4d;
+  --navy:#23547d; --navy-dim:#5b7f9d; --vermilion:#a83a2a; --verdigris:#3f7a6a;
+  --line:#8f8066; --line-hard:#4d4433; --chip:#e0d6b8;
+  --shadow:0 1px 0 rgba(46,42,36,.25), 0 10px 26px -18px rgba(46,42,36,.6);
+}
+[data-theme="dusk"]{
+  --deck:#241c13; --paper:#332a1f; --ink:#e5c37f; --ink-soft:#a08a63;
+  --navy:#7ba3c9; --navy-dim:#4d6d8c; --vermilion:#d0654f; --verdigris:#5da191;
+  --line:#514430; --line-hard:#7a6a4c; --chip:#3d3325;
+  --shadow:0 1px 0 rgba(0,0,0,.5), 0 12px 30px -18px rgba(0,0,0,.9);
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--serif); color:var(--ink); background:var(--deck);
+  font-size:var(--fs-4); line-height:1.7; transition:background .35s, color .35s;
+}
+[data-theme="noon"] body{
+  background-image:repeating-linear-gradient(90deg, rgba(46,42,36,.05) 0 2px, transparent 2px 86px),
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(46,42,36,.02) 3px 4px);
+}
+[data-theme="dusk"] body{
+  background-image:radial-gradient(ellipse at 50% -10%, rgba(229,195,127,.07), transparent 55%);
+}
+.wrap{max-width:1180px; margin:0 auto; padding:22px 20px 56px}
+
+header{
+  border:2px solid var(--line-hard); outline:1px solid var(--line); outline-offset:4px;
+  background:var(--paper); padding:16px 24px 14px; margin-bottom:24px;
+  display:flex; align-items:center; gap:18px; box-shadow:var(--shadow); position:relative;
+}
+.compass{width:84px; height:84px; flex:none}
+.compass svg{width:100%; height:100%; display:block}
+@keyframes sweep{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.compass .needle{transform-origin:50px 50px; animation:sweep 14s linear infinite}
+.ttl h1{font-size:var(--fs-1); font-weight:700; letter-spacing:.12em; line-height:1.15}
+.ttl .latin{font-family:var(--mono); font-size:var(--fs-5); letter-spacing:.4em; color:var(--navy); margin-top:6px; text-transform:uppercase}
+.ttl .sub{font-size:var(--fs-5); color:var(--ink-soft); margin-top:4px; letter-spacing:.16em}
+.headright{margin-left:auto; display:flex; flex-direction:column; gap:8px; align-items:flex-end}
+button{font-family:inherit; color:inherit; cursor:pointer; background:none; border:none}
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible{outline:2px solid var(--vermilion); outline-offset:2px}
+.ghostbtn{font-size:var(--fs-5); letter-spacing:.3em; padding:8px 14px 8px 17px; min-height:38px;
+  border:1px solid var(--line-hard); color:var(--ink); background:var(--paper); transition:background .18s}
+.ghostbtn:hover{background:var(--chip)}
+.ghostbtn:active{transform:translateY(1px)}
+
+/* ---------- 双海图 ---------- */
+.fleetgrid{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:22px; align-items:start}
+.sea{border:1px solid var(--line-hard); background:var(--paper); box-shadow:var(--shadow); position:relative}
+.sea::after{content:''; position:absolute; inset:3px; border:1px solid var(--line); pointer-events:none}
+.shead{display:flex; align-items:baseline; gap:10px; padding:11px 18px 9px; border-bottom:1px solid var(--line-hard)}
+.shead h2{font-size:var(--fs-2); letter-spacing:.22em; font-weight:700}
+.shead .fr{font-family:var(--mono); font-size:10.5px; letter-spacing:.26em; color:var(--navy); margin-left:auto; text-transform:uppercase}
+.gridbox{padding:14px 16px 16px}
+.chart{display:grid; grid-template-columns:22px repeat(10, minmax(0,1fr)); gap:3px;
+  font-family:var(--mono); font-size:10px; color:var(--ink-soft)}
+.cell{
+  position:relative; aspect-ratio:1; border:1px solid var(--line); background:var(--paper);
+  display:flex; align-items:center; justify-content:center; font-variant-numeric:tabular-nums;
+  transition:background .15s}
+.corner{visibility:hidden}
+.coordlab{display:flex; align-items:center; justify-content:center}
+[data-theme="dusk"] .cell{background:#3a3126}
+.cell.unknown:hover{background:var(--navy-dim); border-color:var(--navy)}
+[data-theme="noon"] .cell.ship{background:#c9d8e8; border-color:var(--navy)}
+[data-theme="dusk"] .cell.ship{background:#33465c; border-color:var(--navy)}
+.cell.ship.sunkc{background:var(--vermilion); border-color:var(--vermilion); opacity:.85}
+.cell.miss{background:var(--paper)}
+.cell.miss::after{content:''; width:7px; height:7px; border-radius:50%; background:var(--ink-soft); opacity:.7}
+.cell.hitc{background:var(--paper)}
+.cell.hitc::after{
+  content:'✕'; font-size:15px; font-weight:700; color:var(--vermilion); line-height:1;
+  animation:stamp .25s cubic-bezier(.2,.9,.3,1)}
+.cell.hitc{border-color:var(--vermilion)}
+.cell.sunkc{background:var(--vermilion); border-color:var(--vermilion)}
+.cell.sunkc::after{content:'☠'; font-size:15px; color:var(--paper); line-height:1}
+[data-theme="dusk"] .cell.sunkc::after{color:#241c13}
+@keyframes stamp{0%{transform:scale(2.1); opacity:0}60%{transform:scale(.9); opacity:1}100%{transform:scale(1)}}
+.cell.splash{animation:splash .4s ease-out}
+@keyframes splash{0%{box-shadow:inset 0 0 0 3px var(--navy)}100%{box-shadow:inset 0 0 0 0 transparent}}
+.cell.lastshot{box-shadow:inset 0 0 0 2px var(--vermilion)}
+
+/* ---------- 侧栏 ---------- */
+.sidebar{display:flex; flex-direction:column; gap:22px; margin-top:22px}
+.sidegrid{display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:22px}
+.panel{border:1px solid var(--line-hard); background:var(--paper); box-shadow:var(--shadow); position:relative}
+.panel::after{content:''; position:absolute; inset:3px; border:1px solid var(--line); pointer-events:none}
+.phead{display:flex; align-items:baseline; gap:10px; padding:11px 18px 9px; border-bottom:1px solid var(--line-hard)}
+.phead h2{font-size:var(--fs-3); letter-spacing:.24em; font-weight:700}
+.phead .fr{font-family:var(--mono); font-size:10.5px; letter-spacing:.26em; color:var(--navy); margin-left:auto; text-transform:uppercase}
+.pbody{padding:14px 18px 16px}
+.flrow{display:flex; align-items:center; gap:10px; padding:5px 0; border-bottom:1px dashed var(--line)}
+.flrow:last-child{border-bottom:none}
+.flrow .shipicon{display:flex; gap:2px}
+.flrow .shipicon i{width:13px; height:8px; background:var(--navy); border-radius:1px}
+.flrow.dead .shipicon i{background:var(--vermilion)}
+.flrow .nm{letter-spacing:.1em}
+.flrow .st{margin-left:auto; font-size:var(--fs-5); color:var(--ink-soft); letter-spacing:.2em}
+.flrow.dead .st{color:var(--vermilion); font-weight:700}
+.flrow.dead .nm{text-decoration:line-through; opacity:.6}
+.enemyrow .shipicon i{background:var(--ink-soft)}
+.enemyrow.dead .shipicon i{background:var(--vermilion)}
+
+/* ---------- 档位与控制 ---------- */
+.seg{display:flex; flex-wrap:wrap; gap:8px}
+.seg .opt{font-size:var(--fs-4); letter-spacing:.12em; padding:7px 14px; min-height:38px;
+  border:1px solid var(--line-hard); color:var(--ink); background:var(--paper)}
+.seg .opt[aria-pressed="true"]{background:var(--navy); color:var(--paper); border-color:var(--navy)}
+.seg .opt:hover:not([aria-pressed="true"]){background:var(--chip)}
+.castbtn{width:100%; margin-top:14px; min-height:48px;
+  border:2px solid var(--navy); background:var(--navy); color:var(--paper);
+  font-size:var(--fs-3); letter-spacing:.5em; text-indent:.5em; font-weight:700;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.3), var(--shadow); transition:filter .18s, transform .12s}
+.castbtn:hover{filter:brightness(1.1)}
+.castbtn:active{transform:translateY(1px)}
+
+/* ---------- 航海日志 ---------- */
+.log{list-style:none; max-height:260px; overflow:auto; border:1px solid var(--line); background:var(--chip);
+  font-size:var(--fs-4)}
+[data-theme="dusk"] .log{background:#2e2719}
+.log li{display:flex; gap:10px; padding:5px 12px; border-bottom:1px solid var(--line); align-items:baseline}
+.log li .no{font-family:var(--mono); font-size:var(--fs-5); color:var(--ink-soft); flex:none; min-width:2.4em}
+.log li .res-miss{color:var(--ink-soft)}
+.log li .res-hit{color:var(--vermilion); font-weight:700}
+.log li .res-sunk{color:var(--vermilion); font-weight:700}
+.log .empty{padding:20px 12px; text-align:center; color:var(--ink-soft); letter-spacing:.2em}
+.turnflag{font-size:var(--fs-3); letter-spacing:.2em; padding:8px 14px; border:1px solid var(--line-hard);
+  background:var(--chip); margin-bottom:12px; display:flex; align-items:center; gap:10px}
+.turnflag .dot{width:10px; height:10px; border-radius:50%; background:var(--navy)}
+.turnflag.enemy .dot{background:var(--vermilion); animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+
+/* ---------- 终局卷轴与规程 ---------- */
+.veil{position:fixed; inset:0; background:rgba(15,12,8,.6); display:none; align-items:center; justify-content:center; z-index:40; padding:20px}
+.veil.show{display:flex}
+.helpbox{max-width:540px; width:100%; background:var(--paper); border:2px solid var(--line-hard);
+  outline:1px solid var(--line); outline-offset:4px; padding:24px 28px; position:relative; max-height:82vh; overflow:auto}
+.helpbox h3{font-size:var(--fs-2); letter-spacing:.3em; margin-bottom:12px}
+.helpbox p{margin:9px 0}
+.helpbox .m{font-family:var(--mono); font-size:var(--fs-5); color:var(--navy)}
+.helpbox .close{position:absolute; top:10px; right:12px; font-size:18px; min-width:36px; min-height:36px; border:1px solid var(--line-hard)}
+.endsheet{text-align:center; padding:10px 6px}
+.endsheet .seal{display:inline-block; min-width:150px; padding:12px 20px 13px; border:3px double currentColor; border-radius:3px;
+  font-size:26px; letter-spacing:.3em; text-indent:.3em; font-weight:700; transform:rotate(-3deg)}
+.endsheet.win .seal{color:var(--navy)}
+.endsheet.lose .seal{color:var(--vermilion)}
+.endsheet .word{margin-top:12px; color:var(--ink-soft); letter-spacing:.14em}
+.endsheet .btnrow{margin-top:18px; display:flex; gap:10px; justify-content:center}
+.endsheet .btnrow .ghostbtn{min-width:150px}
+
+.toast{position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(16px);
+  background:var(--ink); color:var(--deck); font-size:var(--fs-4); letter-spacing:.2em;
+  padding:10px 20px; opacity:0; pointer-events:none; transition:.22s; z-index:60}
+.toast.show{opacity:1; transform:translateX(-50%)}
+[data-theme="noon"] .toast{color:var(--paper)}
+
+footer{margin-top:30px; text-align:center; font-size:var(--fs-5); color:var(--ink-soft); letter-spacing:.3em}
+footer .rule{display:inline-block; width:110px; height:1px; background:var(--line-hard); vertical-align:middle; margin:0 14px}
+
+@media (max-width:900px){
+  .fleetgrid{grid-template-columns:1fr}
+  .sidegrid{grid-template-columns:1fr}
+  .headright{flex-direction:row}
+}
+@media (max-width:520px){
+  .wrap{padding:14px 10px 40px}
+  header{padding:12px 14px; gap:12px; flex-wrap:wrap}
+  .compass{width:58px; height:58px}
+  .ttl h1{font-size:23px}
+  .ttl .latin{letter-spacing:.2em}
+  .gridbox{padding:10px 10px 12px}
+  .chart{gap:2px; font-size:9px}
+  .pbody{padding:12px 14px 14px}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none !important; transition:none !important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="compass" aria-hidden="true">
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="46" fill="none" stroke="var(--navy)" stroke-width="1.4"/>
+      <circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width=".7" stroke-dasharray="3 4"/>
+      <g class="needle">
+        <path d="M50 12 L55 50 L50 60 L45 50 Z" fill="var(--vermilion)"/>
+        <path d="M50 88 L45 50 L50 40 L55 50 Z" fill="var(--navy)" opacity=".75"/>
+      </g>
+      <circle cx="50" cy="50" r="4.5" fill="var(--ink)"/>
+      <text x="50" y="30" text-anchor="middle" font-size="8" fill="var(--ink-soft)" font-family="Georgia,serif">N</text>
+      <text x="50" y="76" text-anchor="middle" font-size="8" fill="var(--ink-soft)" font-family="Georgia,serif">S</text>
+      <text x="26" y="53" text-anchor="middle" font-size="8" fill="var(--ink-soft)" font-family="Georgia,serif">W</text>
+      <text x="74" y="53" text-anchor="middle" font-size="8" fill="var(--ink-soft)" font-family="Georgia,serif">E</text>
+    </svg>
+  </div>
+  <div class="ttl">
+    <h1>胜利号 · 海战棋</h1>
+    <div class="latin">HMS Victory — Trafalgar 1805</div>
+    <div class="sub">炮甲板作战室 · 十列十行双海图 · 五舰对决 · 探寻并击沉全部敌舰</div>
+  </div>
+  <div class="headright">
+    <button class="ghostbtn" id="btnHelp">规 程</button>
+    <button class="ghostbtn" id="btnTheme">烛 光</button>
+  </div>
+</header>
+
+<div class="fleetgrid">
+  <!-- 敌阵海图（玩家开火） -->
+  <section class="sea" aria-label="敌阵海图">
+    <div class="shead"><h2>敌 阵</h2><span class="fr">Enemy Waters</span></div>
+    <div class="gridbox"><div class="chart" id="enemyChart"></div></div>
+  </section>
+
+  <!-- 我阵海图 -->
+  <section class="sea" aria-label="我阵海图">
+    <div class="shead"><h2>我 阵</h2><span class="fr">Home Waters</span></div>
+    <div class="gridbox"><div class="chart" id="homeChart"></div></div>
+  </section>
+</div>
+
+<div class="sidebar">
+  <div class="turnflag" id="turnflag"><span class="dot"></span><span id="turnTxt">挂旗备战——点「升火开战」起局</span></div>
+  <div class="sidegrid">
+    <section class="panel" aria-label="舰队状态">
+      <div class="phead"><h2>舰 队 簿</h2><span class="fr">Fleet Ledger</span></div>
+      <div class="pbody">
+        <div class="seg" id="segLv" role="group" aria-label="对手档位">
+          <button class="opt" data-lv="1" aria-pressed="false">新兵<small style="opacity:.75"> · 随机巡猎</small></button>
+          <button class="opt" data-lv="2" aria-pressed="false">军士<small style="opacity:.75"> · 顺藤摸瓜</small></button>
+          <button class="opt" data-lv="3" aria-pressed="true">舰长<small style="opacity:.75"> · 摆位热图</small></button>
+        </div>
+        <button class="castbtn" id="btnNew">升 火 开 战</button>
+        <div class="rowlab" style="font-size:var(--fs-5); letter-spacing:.34em; color:var(--ink-soft); margin:16px 0 6px">敌 舰</div>
+        <div id="enemyList"></div>
+        <div class="rowlab" style="font-size:var(--fs-5); letter-spacing:.34em; color:var(--ink-soft); margin:14px 0 6px">我 舰</div>
+        <div id="homeList"></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="航海日志">
+      <div class="phead"><h2>航 海 日 志</h2><span class="fr">Signal Log</span></div>
+      <div class="pbody"><ul class="log" id="log"></ul></div>
+    </section>
+  </div>
+</div>
+
+<footer><span class="rule"></span>ENGAGE THE ENEMY MORE CLOSELY<span class="rule"></span></footer>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<div class="veil" id="veil" role="dialog" aria-modal="true">
+  <div class="helpbox" id="help">
+    <button class="close" id="btnHelpClose" aria-label="关闭">✕</button>
+    <h3>作 战 规 程</h3>
+    <p>双方各领五舰：<span class="m">旗舰×5 · 战列×4 · 巡洋×3 · 驱逐×3 · 鱼雷×2</span>，随机布阵不重叠、不相邻不设限。</p>
+    <p>轮流向敌方海图开炮——中弹标 <span class="m">✕</span>，脱靶记墨点；一舰五格全中即「击沉」（沉船格染红）。先送沉对方全部五舰者胜。</p>
+    <p>对手三档：新兵只按棋盘奇偶巡猎；军士中弹后顺线追击（target 模式）；舰长更以「摆位热图」统计剩余舰种可能的落位，专轰高概率格。</p>
+    <p>提示：击伤即追线是双方通用铁律；沉船格与脱靶格会从对手的推演中排除。</p>
+  </div>
+</div>
+
+<div class="veil" id="endVeil" role="dialog" aria-modal="true">
+  <div class="helpbox endsheet" id="endsheet">
+    <div class="seal" id="endSeal"></div>
+    <div class="word" id="endWord"></div>
+    <div class="btnrow">
+      <button class="ghostbtn" id="btnReview">收 卷 复 盘</button>
+      <button class="ghostbtn" id="btnAgain">再 战 一 局</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==================== 纯函数区 ==================== */
+const SIZE = 10;
+const SHIPS = [5, 4, 3, 3, 2];
+const SHIP_NAMES = ['旗舰', '战列舰', '巡洋舰', '驱逐舰', '鱼雷艇'];
+const COLS = 'ABCDEFGHIJ';
+
+function mulberry32(a){
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t = (t ^ (t + Math.imul(t ^ (t >>> 7), t | 61))) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function genFleet(seed){
+  const rng = mulberry32(seed);
+  const board = new Array(100).fill(false);
+  const fleet = [];
+  for (const L of SHIPS){
+    for (;;){
+      const horiz = rng() < 0.5;
+      const cells = [];
+      if (horiz){
+        const r = Math.floor(rng() * SIZE) % SIZE;
+        const c = Math.floor(rng() * (SIZE - L + 1)) % (SIZE - L + 1);
+        for (let i = 0; i < L; i++) cells.push(r * SIZE + c + i);
+      } else {
+        const r = Math.floor(rng() * (SIZE - L + 1)) % (SIZE - L + 1);
+        const c = Math.floor(rng() * SIZE) % SIZE;
+        for (let i = 0; i < L; i++) cells.push((r + i) * SIZE + c);
+      }
+      if (cells.some(x => board[x])) continue;
+      for (const x of cells) board[x] = true;
+      fleet.push(cells);
+      break;
+    }
+  }
+  return fleet;
+}
+
+function shipOf(cell, fleet){
+  for (let i = 0; i < fleet.length; i++)
+    if (fleet[i].includes(cell)) return i;
+  return -1;
+}
+
+function fleetSunk(cells, hits){
+  return cells.every(x => hits.has(x));
+}
+
+function remainingLens(known, fleet){
+  const hits = new Set();
+  for (let i = 0; i < 100; i++) if (known[i] >= 2) hits.add(i);
+  const rem = [];
+  fleet.forEach((cells, i) => { if (!fleetSunk(cells, hits)) rem.push(cells.length); });
+  return rem;
+}
+
+function heatmap(known, fleet, remainLens){
+  const count = new Array(100).fill(0);
+  const hitCells = [];
+  for (let i = 0; i < 100; i++) if (known[i] === 2) hitCells.push(i);
+  for (const L of remainLens){
+    for (let r = 0; r < SIZE; r++){
+      for (let c = 0; c <= SIZE - L; c++){
+        const cells = [];
+        for (let i = 0; i < L; i++) cells.push(r * SIZE + c + i);
+        if (cells.some(x => known[x] === 1 || known[x] === 3)) continue;
+        if (!cells.some(x => hitCells.includes(x))) continue;
+        for (const x of cells) if (known[x] === 0) count[x] += 1;
+      }
+    }
+    for (let c = 0; c < SIZE; c++){
+      for (let r = 0; r <= SIZE - L; r++){
+        const cells = [];
+        for (let i = 0; i < L; i++) cells.push((r + i) * SIZE + c);
+        if (cells.some(x => known[x] === 1 || known[x] === 3)) continue;
+        if (!cells.some(x => hitCells.includes(x))) continue;
+        for (const x of cells) if (known[x] === 0) count[x] += 1;
+      }
+    }
+  }
+  return count;
+}
+
+function aiPick(known, fleet, hits, level, rng){
+  // 短路：一舰只剩一格未中
+  for (const cells of fleet){
+    if (fleetSunk(cells, hits)) continue;
+    const unhit = cells.filter(x => !hits.has(x));
+    if (unhit.length === 1) return unhit[0];
+  }
+  const hitCells = [];
+  for (let i = 0; i < 100; i++) if (known[i] === 2) hitCells.push(i);
+  if (level >= 2 && hitCells.length){
+    const cands = [];
+    for (const hc of hitCells){
+      const r = Math.floor(hc / SIZE), c = hc % SIZE;
+      for (const [dr, dc] of [[0, -1], [0, 1], [-1, 0], [1, 0]]){
+        let rr = r + dr, cc = c + dc;
+        while (rr >= 0 && rr < SIZE && cc >= 0 && cc < SIZE){
+          const x = rr * SIZE + cc;
+          if (known[x] === 1 || known[x] === 3) break;
+          if (known[x] === 0){ cands.push(x); break; }
+          // known==2：命中格延伸
+          rr += dr; cc += dc;
+        }
+      }
+    }
+    const seen = new Set();
+    const uniq = cands.filter(x => !seen.has(x) && (seen.add(x), true));
+    if (uniq.length){
+      if (level === 2) return uniq[0];
+      const hm = heatmap(known, fleet, remainingLens(known, fleet));
+      let best = 0;
+      for (const x of uniq) if (hm[x] > best) best = hm[x];
+      let pick = -1;
+      for (const x of uniq) if (hm[x] === best){ pick = x; break; }
+      return pick;
+    }
+  }
+  if (level === 1){
+    const pool = [];
+    for (let x = 0; x < 100; x++)
+      if (known[x] === 0 && ((Math.floor(x / SIZE)) + (x % SIZE)) % 2 === 0) pool.push(x);
+    const alt = pool.length ? pool : [];
+    const use = alt.length ? alt : (() => { const p = []; for (let x = 0; x < 100; x++) if (known[x] === 0) p.push(x); return p; })();
+    if (!use.length) return -1;
+    return use[Math.floor(rng() * use.length) % use.length];
+  }
+  const hm = heatmap(known, fleet, remainingLens(known, fleet));
+  let best = -1;
+  for (let x = 0; x < 100; x++) if (known[x] === 0 && hm[x] > best) best = hm[x];
+  for (let x = 0; x < 100; x++) if (known[x] === 0 && hm[x] === best) return x;
+  return -1;
+}
+
+function applyShot(cell, fleet, known, hits){
+  const i = shipOf(cell, fleet);
+  if (i < 0){ known[cell] = 1; return { result: 'miss', ship: -1 }; }
+  hits.add(cell);
+  if (fleetSunk(fleet[i], hits)){
+    for (const x of fleet[i]) known[x] = 3;
+    return { result: 'sunk', ship: i };
+  }
+  known[cell] = 2;
+  return { result: 'hit', ship: i };
+}
+
+/* ==================== 纯函数区终 ==================== */
+
+/* ---------- 罗盘针摆动画无关状态 ---------- */
+const state = {
+  level: 3,
+  enemyFleet: null, enemyKnown: null, enemyHits: null, enemySunk: [],
+  myFleet: null, myKnown: null, myHits: null,
+  turn: 0, // 0 备战 1 玩家 2 AI
+  over: false, aiBusy: false, aiToken: 0,
+  logNo: 0,
+  lastEnemy: -1, lastHome: -1
+};
+const $ = id => document.getElementById(id);
+
+/* ---------- 海图渲染 ---------- */
+function buildChart(el, clickable){
+  el.innerHTML = '';
+  const corner = document.createElement('div');
+  corner.className = 'cell corner';
+  el.appendChild(corner);
+  for (let c = 0; c < SIZE; c++){
+    const d = document.createElement('div');
+    d.className = 'cell coordlab'; d.textContent = COLS[c];
+    el.appendChild(d);
+  }
+  for (let r = 0; r < SIZE; r++){
+    const d = document.createElement('div');
+    d.className = 'cell coordlab'; d.textContent = r + 1;
+    el.appendChild(d);
+    for (let c = 0; c < SIZE; c++){
+      const cell = document.createElement('button');
+      cell.className = 'cell unknown';
+      cell.dataset.rc = r + ',' + c;
+      cell.dataset.cell = r * SIZE + c;
+      cell.setAttribute('aria-label', `${COLS[c]}${r + 1}`);
+      if (clickable) cell.addEventListener('click', onFire);
+      else cell.disabled = true;
+      el.appendChild(cell);
+    }
+  }
+}
+
+function renderEnemy(){
+  const cells = $('enemyChart').children;
+  for (let i = 2; i < cells.length; i++){
+    const el = cells[i], x = +el.dataset.cell;
+    const k = state.enemyKnown[x];
+    el.className = 'cell';
+    if (k === 1) el.classList.add('miss');
+    else if (k === 2) el.classList.add('hitc');
+    else if (k === 3) el.classList.add('sunkc');
+    else el.classList.add('unknown');
+    el.classList.toggle('lastshot', x === state.lastEnemy);
+  }
+}
+
+function renderHome(){
+  const cells = $('homeChart').children;
+  const shipCells = new Set();
+  state.myFleet.forEach(cells_ => cells_.forEach(x => shipCells.add(x)));
+  const sunkCells = new Set();
+  state.myFleet.forEach(cells_ => { if (fleetSunk(cells_, state.myHits)) cells_.forEach(x => sunkCells.add(x)); });
+  for (let i = 2; i < cells.length; i++){
+    const el = cells[i], x = +el.dataset.cell;
+    const k = state.myKnown[x];
+    el.className = 'cell';
+    if (shipCells.has(x)) el.classList.add('ship');
+    if (k === 1) el.classList.add('miss');
+    else if (k === 3) el.classList.add('sunkc');
+    else if (k === 2) el.classList.add('hitc');
+    if (sunkCells.has(x)) el.classList.add('sunkc');
+    el.classList.toggle('lastshot', x === state.lastHome);
+  }
+}
+
+function renderLists(){
+  const eHtml = state.enemyFleet.map((cells, i) => {
+    const dead = fleetSunk(cells, state.enemyHits);
+    return `<div class="flrow enemyrow ${dead ? 'dead' : ''}"><span class="shipicon">${'<i></i>'.repeat(cells.length)}</span><span class="nm">${SHIP_NAMES[i]}</span><span class="st">${dead ? '已击沉' : '在航'}</span></div>`;
+  }).join('');
+  const hHtml = state.myFleet.map((cells, i) => {
+    const dead = fleetSunk(cells, state.myHits);
+    return `<div class="flrow ${dead ? 'dead' : ''}"><span class="shipicon">${'<i></i>'.repeat(cells.length)}</span><span class="nm">${SHIP_NAMES[i]}</span><span class="st">${dead ? '已沉没' : '在航'}</span></div>`;
+  }).join('');
+  $('enemyList').innerHTML = eHtml;
+  $('homeList').innerHTML = hHtml;
+}
+
+function renderTurn(){
+  const tf = $('turnflag');
+  tf.classList.toggle('enemy', state.turn === 2);
+  $('turnTxt').textContent =
+    state.over ? '战役终了——卷轴已展'
+    : state.turn === 0 ? '挂旗备战——点「升火开战」起局'
+    : state.turn === 1 ? '我方回合——向敌阵海图开炮'
+    : '敌舰回击中……';
+}
+
+function renderAll(){ renderEnemy(); renderHome(); renderLists(); renderTurn(); }
+
+/* ---------- 日志 ---------- */
+const SHOT_NAME = { miss: '脱靶', hit: '中弹', sunk: '击沉' };
+function pushLog(side, coord, res, shipName){
+  state.logNo += 1;
+  const li = document.createElement('li');
+  const cls = res === 'miss' ? 'res-miss' : 'res-hit';
+  li.innerHTML = `<span class="no">${String(state.logNo).padStart(3, '0')}</span>`
+    + `<span>${side === 'me' ? '我' : '敌'}轰 ${coord}</span>`
+    + `<span class="${cls}">${SHOT_NAME[res]}${res === 'sunk' ? ' · ' + shipName : ''}</span>`;
+  const log = $('log');
+  log.appendChild(li);
+  log.scrollTop = log.scrollHeight;
+}
+
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+const coordName = x => COLS[x % SIZE] + (Math.floor(x / SIZE) + 1);
+
+/* ---------- 战役流程 ---------- */
+function newGame(){
+  state.aiToken += 1;
+  state.aiBusy = false;
+  state.enemyFleet = genFleet((Date.now() ^ 0x5f37) & 0xffff | 1);
+  state.enemyKnown = new Array(100).fill(0);
+  state.enemyHits = new Set();
+  const mySeed = ((Date.now() >> 3) ^ 0x2b99) & 0xffff | 1;
+  state.myFleet = genFleet(mySeed);
+  state.myKnown = new Array(100).fill(0);
+  state.myHits = new Set();
+  state.turn = 1;
+  state.over = false;
+  state.logNo = 0;
+  state.lastEnemy = -1; state.lastHome = -1;
+  $('log').innerHTML = '';
+  $('endVeil').classList.remove('show');
+  renderAll();
+}
+
+function onFire(e){
+  if (state.over || state.turn !== 1) return;
+  const x = +e.currentTarget.dataset.cell;
+  if (state.enemyKnown[x] >= 1) return;
+  fireAt(x);
+}
+
+function fireAt(x){
+  const r = applyShot(x, state.enemyFleet, state.enemyKnown, state.enemyHits);
+  state.lastEnemy = x;
+  pushLog('me', coordName(x), r.result, r.ship >= 0 ? SHIP_NAMES[r.ship] : '');
+  renderAll();
+  if (r.result === 'sunk') toast(`敌${r.ship >= 0 ? SHIP_NAMES[r.ship] : ''}已送入海底`);
+  if (state.enemyHits.size === 17){
+    finish(true);
+    return;
+  }
+  state.turn = 2;
+  renderAll();
+  scheduleAI();
+}
+
+function scheduleAI(){
+  state.aiBusy = true;
+  const tok = ++state.aiToken;
+  renderTurn();
+  setTimeout(() => {
+    if (tok !== state.aiToken) return;
+    const rng = mulberry32(((Date.now() ^ (state.myHits.size * 7919)) & 0xffff) | 1);
+    const x = aiPick(state.myKnown, state.myFleet, state.myHits, state.level, rng);
+    state.aiBusy = false;
+    if (tok !== state.aiToken) return;
+    const r = applyShot(x, state.myFleet, state.myKnown, state.myHits);
+    state.lastHome = x;
+    pushLog('enemy', coordName(x), r.result, r.ship >= 0 ? SHIP_NAMES[r.ship] : '');
+    renderAll();
+    if (r.result === 'sunk') toast(`我方${SHIP_NAMES[r.ship]}沉没……`);
+    if (state.myHits.size === 17){ finish(false); return; }
+    state.turn = 1;
+    renderAll();
+  }, 700);
+}
+
+function finish(win){
+  state.over = true;
+  state.turn = 0;
+  renderAll();
+  $('endsheet').classList.remove('win', 'lose');
+  $('endsheet').classList.add(win ? 'win' : 'lose');
+  $('endSeal').textContent = win ? '彻底击溃' : '我舰沉没';
+  $('endWord').textContent = win
+    ? `敌舰队五舰尽没——全役 ${state.logNo} 炮，海面重归平静。`
+    : `我方五舰尽数沉没——敌舰长 ${state.logNo} 炮奏捷，来日再战。`;
+  setTimeout(() => $('endVeil').classList.add('show'), 650);
+}
+
+/* ---------- 档位与控制 ---------- */
+$('segLv').addEventListener('click', e => {
+  const b = e.target.closest('.opt');
+  if (!b) return;
+  $('segLv').querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', 'false'));
+  b.setAttribute('aria-pressed', 'true');
+  state.level = parseInt(b.dataset.lv, 10);
+});
+$('btnNew').addEventListener('click', newGame);
+$('btnReview').addEventListener('click', () => $('endVeil').classList.remove('show'));
+$('btnAgain').addEventListener('click', newGame);
+$('btnHelp').addEventListener('click', () => { $('veil').classList.add('show'); $('btnHelpClose').focus(); });
+$('btnHelpClose').addEventListener('click', () => $('veil').classList.remove('show'));
+$('veil').addEventListener('click', e => { if (e.target === $('veil')) $('veil').classList.remove('show'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape'){ $('veil').classList.remove('show'); } });
+$('btnTheme').addEventListener('click', () => {
+  const cur = document.documentElement.dataset.theme;
+  const next = cur === 'noon' ? 'dusk' : 'noon';
+  document.documentElement.dataset.theme = next;
+  $('btnTheme').textContent = next === 'noon' ? '烛 光' : '正 午';
+});
+
+/* ---------- 初始化 ---------- */
+buildChart($('enemyChart'), true);
+buildChart($('homeChart'), false);
+state.enemyFleet = genFleet(1);
+state.enemyKnown = new Array(100).fill(0);
+state.enemyHits = new Set();
+state.myFleet = genFleet(2);
+state.myKnown = new Array(100).fill(0);
+state.myHits = new Set();
+renderAll();
+
+window.__rig = {
+  mulberry32, genFleet, shipOf, fleetSunk, heatmap, remainingLens, aiPick, applyShot,
+  state: () => state, SHIPS, SIZE
+};
+</script>
+</body>
+</html>
