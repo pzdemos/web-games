@@ -723,10 +723,6 @@ if (urlRoom && /^[A-Za-z0-9]{4}$/.test(urlRoom)) {
   document.getElementById("joinCodeInput").value = urlRoom.toUpperCase();
   setTimeout(() => document.getElementById("btnJoinRoom").click(), 350);
 }
-if (window.matchMedia("(max-width: 820px) and (orientation: portrait)").matches && !localStorage.getItem("pb_portrait_hint")) {
-  localStorage.setItem("pb_portrait_hint", "1");
-  setTimeout(() => showToast("横屏握持体验更佳", "good"), 1200);
-}
 
 window.onload = () => {
   fitCanvas();
