@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="zh" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>苏丹棋局 · 西洋跳棋 — DRAUGHTS</title>
+<style>
+/* ========== 流派：1580 托普卡帕宫细密画 ==========
+   象牙米+咖啡棕+石榴红+孔雀蓝绿+鎏金 / 夜=烛光内室深咖啡+鎏金亮 */
+:root{
+  --fs-1: 28px; --fs-2: 19px; --fs-3: 16px; --fs-4: 13.5px; --fs-5: 11.5px;
+  --serif: 'Noto Serif SC', Georgia, 'Songti SC', 'STSong', serif;
+  --mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+}
+[data-theme="day"]{
+  --bg:#e9dfc9; --paper:#f2ebda; --card:#ece3cd; --ink:#3a2a1c; --ink-soft:#8a7358;
+  --gold:#a8791e; --gold-bright:#d3a63a; --garnet:#9c3223; --peacock:#1e6b62;
+  --line:#b3a280; --line-hard:#5b4530; --dark-sq:#7a5230; --light-sq:#e6d7b4;
+  --shadow:0 1px 0 rgba(58,42,28,.18), 0 10px 26px -18px rgba(58,42,28,.55);
+}
+[data-theme="night"]{
+  --bg:#221713; --paper:#2d201a; --card:#33251e; --ink:#e6cf9e; --ink-soft:#9d8264;
+  --gold:#d3a63a; --gold-bright:#ecc75e; --garnet:#c4523c; --peacock:#3a968a;
+  --line:#4a3828; --line-hard:#7a5f42; --dark-sq:#4a3221; --light-sq:#6a4d30;
+  --shadow:0 1px 0 rgba(0,0,0,.5), 0 12px 30px -18px rgba(0,0,0,.85);
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--serif); color:var(--ink); background:var(--bg); font-size:var(--fs-4);
+  line-height:1.7; transition:background .35s, color .35s}
+[data-theme="day"] body{
+  background-image:
+    radial-gradient(circle at 12px 12px, rgba(58,42,28,.05) 1.2px, transparent 2px);
+  background-size:26px 26px;
+}
+[data-theme="night"] body{
+  background-image:radial-gradient(ellipse at 50% -8%, rgba(211,166,58,.07), transparent 55%);
+}
+.wrap{max-width:1120px; margin:0 auto; padding:22px 20px 56px}
+
+header{border:2px solid var(--line-hard); outline:1px solid var(--line); outline-offset:4px;
+  background:var(--paper); padding:14px 24px 16px; margin-bottom:24px;
+  display:flex; align-items:center; gap:18px; box-shadow:var(--shadow); position:relative; overflow:hidden}
+header .band{position:absolute; left:0; right:0; bottom:0; height:7px; opacity:.5}
+.emblem{flex:none; width:64px; height:64px}
+.emblem svg{width:100%; height:100%; display:block}
+.ttl h1{font-size:var(--fs-1); font-weight:700; letter-spacing:.14em; line-height:1.15}
+.ttl .latin{font-family:var(--mono); font-size:var(--fs-5); letter-spacing:.4em; color:var(--peacock);
+  margin-top:6px; text-transform:uppercase}
+[data-theme="night"] .ttl .latin{color:var(--gold)}
+.ttl .sub{font-size:var(--fs-5); color:var(--ink-soft); margin-top:4px; letter-spacing:.14em}
+.headright{margin-left:auto; display:flex; flex-direction:column; gap:8px; align-items:flex-end; z-index:1}
+button{font-family:inherit; color:inherit; cursor:pointer; background:none; border:none}
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible{outline:2px solid var(--garnet); outline-offset:2px}
+.ghostbtn{font-size:var(--fs-5); letter-spacing:.28em; padding:8px 14px 8px 17px; min-height:38px;
+  border:1px solid var(--line-hard); color:var(--ink); background:var(--paper); transition:background .18s}
+.ghostbtn:hover{background:var(--card)}
+.ghostbtn:active{transform:translateY(1px)}
+
+.grid{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,320px); gap:26px; align-items:start}
+.panel{border:1px solid var(--line-hard); background:var(--paper); box-shadow:var(--shadow); position:relative}
+.panel::after{content:''; position:absolute; inset:3px; border:1px solid var(--line); pointer-events:none}
+.phead{display:flex; align-items:baseline; gap:10px; padding:12px 20px 10px; border-bottom:1px solid var(--line-hard)}
+.phead h2{font-size:var(--fs-2); letter-spacing:.24em; font-weight:700}
+.phead .ot{font-family:var(--mono); font-size:10.5px; letter-spacing:.24em; color:var(--gold);
+  margin-left:auto; text-transform:uppercase}
+.pbody{padding:16px 20px 20px}
+
+/* ---------- 棋案 ---------- */
+.boardwrap{padding:20px; max-width:640px; margin:0 auto; width:100%}
+.boardframe{position:relative; border:3px solid var(--dark-sq); outline:2px solid var(--gold);
+  outline-offset:5px; box-shadow:var(--shadow); background:var(--light-sq)}
+.corner{position:absolute; width:22px; height:22px; z-index:3}
+.corner svg{width:100%; height:100%; display:block}
+.c-tl{top:-13px; left:-13px} .c-tr{top:-13px; right:-13px; transform:scaleX(-1)}
+.c-bl{bottom:-13px; left:-13px; transform:scaleY(-1)} .c-br{bottom:-13px; right:-13px; transform:scale(-1)}
+.board{display:grid; grid-template-columns:repeat(8, 1fr); user-select:none; touch-action:manipulation}
+.sq{position:relative; aspect-ratio:1; cursor:default}
+.sq.dark{cursor:pointer; background:var(--dark-sq)}
+.sq.dark .coord{color:rgba(236,207,158,.5)}
+.sq .coord{position:absolute; left:3px; top:2px; font-family:var(--mono); font-size:9.5px;
+  color:var(--ink-soft); opacity:.7; pointer-events:none}
+.piece{position:absolute; inset:12%; z-index:2; cursor:pointer}
+.piece svg{width:100%; height:100%; display:block; filter:drop-shadow(0 2px 3px rgba(20,10,4,.4))}
+.piece.b .shell{fill:#2e2019; stroke:var(--gold)}
+.piece.r .shell{fill:var(--garnet); stroke:var(--gold-bright)}
+.piece .inner{fill:none; stroke:rgba(236,207,158,.55); stroke-width:1.1}
+.piece .star{fill:rgba(236,207,158,.28)}
+.piece.king .crown{display:block}
+.piece .crown{display:none; fill:var(--gold-bright); stroke:#4a3828; stroke-width:.6}
+.piece.sel{transform:scale(1.06)}
+.piece.sel .halo{display:block}
+.piece .halo{display:none; fill:none; stroke:var(--gold-bright); stroke-width:2; stroke-dasharray:4 3}
+@keyframes pulse{0%{stroke-opacity:.95}50%{stroke-opacity:.35}100%{stroke-opacity:.95}}
+.piece.sel .halo{animation:pulse 1.6s infinite}
+.piece.landed{animation:land .28s cubic-bezier(.2,.9,.3,1)}
+@keyframes land{0%{transform:scale(.55); opacity:.4}100%{transform:scale(1); opacity:1}}
+.piece.taken{animation:take .3s forwards}
+@keyframes take{0%{transform:scale(1); opacity:1}100%{transform:scale(.2); opacity:0}}
+.piece.king.crowned .crown-wrap{animation:crown .6s cubic-bezier(.34,1.56,.64,1)}
+@keyframes crown{0%{transform:scale(0)}100%{transform:scale(1)}}
+.dot{position:absolute; inset:34%; border-radius:50%; background:var(--gold-bright); z-index:1;
+  box-shadow:0 0 0 2px rgba(236,207,158,.4) inset; animation:dotin .18s ease-out}
+@keyframes dotin{from{transform:scale(.4); opacity:0}to{transform:scale(1); opacity:1}}
+.sq.danger::after{content:''; position:absolute; inset:6%; border:2px dashed var(--garnet); z-index:1;
+  animation:pulse 1.4s infinite}
+.sq.lastfrom{box-shadow:inset 0 0 0 2px var(--peacock)}
+.sq.lastto{box-shadow:inset 0 0 0 2.5px var(--peacock)}
+
+/* ---------- 侧栏 ---------- */
+.seg{display:flex; flex-wrap:wrap; gap:8px}
+.seg .opt{font-size:var(--fs-4); letter-spacing:.08em; padding:7px 13px; min-height:38px;
+  border:1px solid var(--line-hard); color:var(--ink); background:var(--card)}
+.seg .opt[aria-pressed="true"]{background:var(--peacock); color:#f2ebda; border-color:var(--peacock)}
+[data-theme="night"] .seg .opt[aria-pressed="true"]{color:#221713}
+.seg .opt:hover:not([aria-pressed="true"]){background:var(--paper)}
+.rowlab{font-size:var(--fs-5); letter-spacing:.3em; color:var(--ink-soft); margin:15px 0 8px}
+.rowlab:first-child{margin-top:0}
+.statrow{display:flex; gap:10px; align-items:center; min-height:42px}
+.turnchip{display:inline-flex; align-items:center; gap:8px; padding:6px 14px;
+  border:1px solid var(--line-hard); background:var(--card); font-size:var(--fs-4); letter-spacing:.1em}
+.turnchip .pip{width:16px; height:16px; border-radius:50%; border:1.5px solid var(--gold)}
+.turnchip .pip.b{background:#2e2019}
+.turnchip .pip.r{background:var(--garnet)}
+.think{font-size:var(--fs-5); color:var(--peacock); letter-spacing:.2em}
+[data-theme="night"] .think{color:var(--gold)}
+.counts{margin-left:auto; display:flex; gap:14px; font-family:var(--mono); font-size:var(--fs-5);
+  color:var(--ink-soft); font-variant-numeric:tabular-nums}
+ul.scat{list-style:none; max-height:220px; overflow:auto; border:1px solid var(--line);
+  background:var(--card); font-family:var(--mono); font-size:var(--fs-5)}
+ul.scat li{padding:4px 12px; border-bottom:1px solid var(--line); display:flex; gap:10px;
+  font-variant-numeric:tabular-nums}
+ul.scat li .n{color:var(--ink-soft); width:2.4em}
+ul.scat li .mv{letter-spacing:.06em}
+ul.scat li .who{width:1.6em; color:var(--ink-soft)}
+.btnrow{display:flex; gap:8px; margin-top:12px; flex-wrap:wrap}
+.actbtn{flex:1; min-height:44px; border:1.5px solid var(--line-hard); background:var(--card);
+  font-size:var(--fs-4); letter-spacing:.22em; text-indent:.22em; transition:background .18s}
+.actbtn:hover{background:var(--paper)}
+.actbtn:active{transform:translateY(1px)}
+.actbtn:disabled{opacity:.45; cursor:not-allowed; transform:none}
+
+/* ---------- 终局卷轴 ---------- */
+.veil{position:fixed; inset:0; background:rgba(18,10,6,.62); display:none;
+  align-items:center; justify-content:center; z-index:40; padding:20px}
+.veil.show{display:flex}
+.scroll{max-width:520px; width:100%; background:var(--paper); border:3px double var(--gold);
+  outline:1px solid var(--line-hard); outline-offset:5px; padding:26px 30px; position:relative;
+  max-height:84vh; overflow:auto; animation:unroll .4s cubic-bezier(.2,.9,.3,1)}
+@keyframes unroll{from{transform:scaleY(.7); opacity:0}to{transform:scaleY(1); opacity:1}}
+.scroll h3{font-size:var(--fs-2); letter-spacing:.3em; text-align:center; color:var(--gold)}
+.scroll .verdict{font-size:var(--fs-3); text-align:center; margin:12px 0 4px; letter-spacing:.14em}
+.scroll .meta{text-align:center; font-size:var(--fs-5); color:var(--ink-soft); margin-bottom:14px}
+.scroll ul{list-style:none; max-height:220px; overflow:auto; border:1px solid var(--line);
+  font-family:var(--mono); font-size:var(--fs-5)}
+.scroll ul li{padding:4px 12px; border-bottom:1px solid var(--line); display:flex; gap:10px}
+.scroll .btnrow{justify-content:center}
+
+.helpbox{max-width:560px}
+.helpbox h3{font-size:var(--fs-2); letter-spacing:.3em; margin-bottom:12px}
+.helpbox p{margin:9px 0}
+.helpbox .m{font-family:var(--mono); font-size:var(--fs-5); color:var(--gold)}
+.helpbox .close{position:absolute; top:10px; right:12px; font-size:18px; min-width:36px; min-height:36px;
+  border:1px solid var(--line-hard)}
+
+.toast{position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(16px);
+  background:var(--ink); color:var(--bg); font-size:var(--fs-4); letter-spacing:.2em;
+  padding:10px 20px; opacity:0; pointer-events:none; transition:.22s; z-index:60}
+.toast.show{opacity:1; transform:translateX(-50%)}
+
+footer{margin-top:30px; text-align:center; font-size:var(--fs-5); color:var(--ink-soft); letter-spacing:.3em}
+footer .rule{display:inline-block; width:110px; height:1px; background:var(--line-hard);
+  vertical-align:middle; margin:0 14px}
+
+@media (max-width:860px){
+  .grid{grid-template-columns:minmax(0, 1fr)}
+  .side{max-width:520px; margin:0 auto; width:100%}
+}
+@media (max-width:520px){
+  .wrap{padding:14px 10px 40px}
+  header{padding:12px 14px; gap:12px; flex-wrap:wrap}
+  .emblem{width:46px; height:46px}
+  .ttl h1{font-size:22px}
+  .boardwrap{padding:14px}
+  .piece{inset:14%}
+  .sq .coord{font-size:8px}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none !important; transition:none !important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="emblem" aria-hidden="true">
+    <svg viewBox="0 0 64 64">
+      <rect x="4" y="4" width="56" height="56" fill="none" stroke="var(--gold)" stroke-width="1.5"/>
+      <path d="M32 8 L50 14 L56 32 L50 50 L32 56 L14 50 L8 32 L14 14 Z" fill="none" stroke="var(--garnet)" stroke-width="1.3"/>
+      <path d="M32 16 L42 22 L46 32 L42 42 L32 48 L22 42 L18 32 L22 22 Z" fill="none" stroke="var(--peacock)" stroke-width="1.1"/>
+      <circle cx="32" cy="32" r="5" fill="var(--gold)"/>
+    </svg>
+  </div>
+  <div class="ttl">
+    <h1>苏丹棋局 · 西洋跳棋</h1>
+    <div class="latin">Draughts — Takht-i Suleiman</div>
+    <div class="sub">1580 托普卡帕回廊棋案 · 有吃必吃 · 底线成王 · 一盏咖啡定输赢</div>
+  </div>
+  <svg class="band" viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true">
+    <defs><pattern id="selc" width="20" height="10" patternUnits="userSpaceOnUse">
+      <path d="M0 10 L5 0 L10 10 L15 0 L20 10" fill="none" stroke="var(--garnet)" stroke-width="1"/>
+    </pattern></defs>
+    <rect width="120" height="10" fill="url(#selc)"/>
+  </svg>
+  <div class="headright">
+    <button class="ghostbtn" id="btnHelp">规 程</button>
+    <button class="ghostbtn" id="btnTheme">烛 光</button>
+  </div>
+</header>
+
+<div class="grid">
+  <div class="boardwrap">
+    <div class="boardframe" id="frame">
+      <span class="corner c-tl"><svg viewBox="0 0 22 22"><path d="M2 20 L2 8 Q2 2 8 2 L20 2" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="6" cy="6" r="2.2" fill="var(--garnet)"/></svg></span>
+      <span class="corner c-tr"><svg viewBox="0 0 22 22"><path d="M2 20 L2 8 Q2 2 8 2 L20 2" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="6" cy="6" r="2.2" fill="var(--garnet)"/></svg></span>
+      <span class="corner c-bl"><svg viewBox="0 0 22 22"><path d="M2 20 L2 8 Q2 2 8 2 L20 2" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="6" cy="6" r="2.2" fill="var(--garnet)"/></svg></span>
+      <span class="corner c-br"><svg viewBox="0 0 22 22"><path d="M2 20 L2 8 Q2 2 8 2 L20 2" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="6" cy="6" r="2.2" fill="var(--garnet)"/></svg></span>
+      <div class="board" id="board" role="grid" aria-label="跳棋棋盘"></div>
+    </div>
+  </div>
+
+  <div class="side" style="display:flex; flex-direction:column; gap:22px; min-width:0">
+
+    <section class="panel">
+      <div class="phead"><h2>棋 局</h2><span class="ot">Nizam-i Oyun</span></div>
+      <div class="pbody">
+        <div class="rowlab">行 棋 阵 营（黑 先 行）</div>
+        <div class="seg" id="segSide" role="group" aria-label="执子">
+          <button class="opt" data-side="b" aria-pressed="true">执黑先行</button>
+          <button class="opt" data-side="r" aria-pressed="false">执红后行</button>
+        </div>
+        <div class="rowlab">对 手 城 府</div>
+        <div class="seg" id="segLvl" role="group" aria-label="AI 档位">
+          <button class="opt" data-l="l1" aria-pressed="false">学徒 · 浅</button>
+          <button class="opt" data-l="l2" aria-pressed="true">书记 · 中</button>
+          <button class="opt" data-l="l3" aria-pressed="false">维齐尔 · 深</button>
+        </div>
+        <div class="rowlab">战 况</div>
+        <div class="statrow">
+          <span class="turnchip"><span class="pip b" id="turnPip"></span><span id="turnTxt">黑方行棋</span></span>
+          <span class="think" id="think" style="display:none">维齐尔思忖中…</span>
+          <span class="counts"><span>黑俘 <b id="capB">0</b></span><span>红俘 <b id="capR">0</b></span></span>
+        </div>
+        <div class="btnrow">
+          <button class="actbtn" id="btnUndo">悔 棋</button>
+          <button class="actbtn" id="btnNew">新 局</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="phead"><h2>棋 谱</h2><span class="ot">Defter</span></div>
+      <div class="pbody">
+        <ul class="scat" id="scat"></ul>
+      </div>
+    </section>
+  </div>
+</div>
+
+<footer><span class="rule"></span>OYUN BİTTİ — KAHVE SÖZÜ<span class="rule"></span></footer>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<div class="veil" id="veilEnd" role="dialog" aria-modal="true">
+  <div class="scroll">
+    <h3 id="endTitle">棋 局 终 了</h3>
+    <div class="verdict" id="endVerdict"></div>
+    <div class="meta" id="endMeta"></div>
+    <ul id="endScat"></ul>
+    <div class="btnrow">
+      <button class="actbtn" id="btnReview" style="flex:none; min-width:150px">收卷复盘</button>
+      <button class="actbtn" id="btnAgain" style="flex:none; min-width:150px">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<div class="veil" id="veilHelp" role="dialog" aria-modal="true">
+  <div class="scroll helpbox">
+    <button class="close" id="btnHelpClose" aria-label="关闭">✕</button>
+    <h3>局 规（英式跳棋）</h3>
+    <p>黑先行。棋子只走暗格：兵沿斜前方向行一格；王可斜前斜后皆行。</p>
+    <p><b>有吃必吃</b>：可跳吃相邻斜格敌子（落于其后空格）时不得走普通步；连跳须跳到不能再跳为止，路线可自选（不必选吃子最多的一条）。</p>
+    <p>兵抵达对方底线即<b>加冕成王</b>（当步即停，不再连跳）。吃光或困毙对手者胜；双方子力枯竭则和。</p>
+    <p>棋谱记法：<span class="m">c3-d4</span> 行步，<span class="m">e5xc3</span> 跳吃，连跳逐格记 <span class="m">xa1</span>。</p>
+  </div>
+</div>
+
+<script>
+/* ==================== 纯函数区 ==================== */
+function initState(){
+  const bd = Array.from({length: 8}, () => Array(8).fill(null));
+  for (let r = 0; r < 3; r++)
+    for (let c = 0; c < 8; c++)
+      if ((r + c) % 2 === 1) bd[r][c] = 'b';
+  for (let r = 5; r < 8; r++)
+    for (let c = 0; c < 8; c++)
+      if ((r + c) % 2 === 1) bd[r][c] = 'r';
+  return { bd, turn: 'b' };
+}
+
+const DIRS_MAN = { b: [[1, -1], [1, 1]], r: [[-1, -1], [-1, 1]] };
+const DIRS_KING = [[1, -1], [1, 1], [-1, -1], [-1, 1]];
+
+function inside(r, c){ return r >= 0 && r < 8 && c >= 0 && c < 8; }
+function own(p, side){ return p !== null && p[0] === side; }
+function enemy(p, side){ return p !== null && p[0] !== side; }
+
+function jumpsFrom(bd, r, c, side){
+  const piece = bd[r][c];
+  const dirs = piece === 'bk' || piece === 'rk' ? DIRS_KING : DIRS_MAN[side];
+  const out = [];
+  function dfs(pathCaps, cr, cc){
+    let extended = false;
+    for (const [dr, dc] of dirs){
+      const mr = cr + dr, mc = cc + dc;
+      const tr = cr + 2 * dr, tc = cc + 2 * dc;
+      if (inside(tr, tc) && bd[tr][tc] === null && enemy(bd[mr][mc], side)
+        && !pathCaps.some(p => p[0] === mr && p[1] === mc)){
+        extended = true;
+        dfs(pathCaps.concat([[mr, mc]]), tr, tc);
+      }
+    }
+    if (!extended && pathCaps.length) out.push([pathCaps, cr, cc]);
+  }
+  dfs([], r, c);
+  return out.map(([caps, tr, tc]) => ({ fr: r, fc: c, tr, tc, caps }));
+}
+
+function movesFor(state){
+  const bd = state.bd, side = state.turn;
+  const ms = [];
+  for (let r = 0; r < 8; r++)
+    for (let c = 0; c < 8; c++)
+      if (own(bd[r][c], side))
+        for (const m of jumpsFrom(bd, r, c, side)) ms.push(m);
+  if (ms.length) return ms;
+  for (let r = 0; r < 8; r++)
+    for (let c = 0; c < 8; c++){
+      if (!own(bd[r][c], side)) continue;
+      const p = bd[r][c];
+      const dirs = p === 'bk' || p === 'rk' ? DIRS_KING : DIRS_MAN[side];
+      for (const [dr, dc] of dirs){
+        const tr = r + dr, tc = c + dc;
+        if (inside(tr, tc) && bd[tr][tc] === null)
+          ms.push({ fr: r, fc: c, tr, tc, caps: [] });
+      }
+    }
+  return ms;
+}
+
+function applyMove(state, mv){
+  const bd = state.bd.map(row => row.slice());
+  let p = bd[mv.fr][mv.fc];
+  bd[mv.fr][mv.fc] = null;
+  for (const [cr, cc] of mv.caps) bd[cr][cc] = null;
+  if (p === 'b' && mv.tr === 7) p = 'bk';
+  else if (p === 'r' && mv.tr === 0) p = 'rk';
+  bd[mv.tr][mv.tc] = p;
+  return { bd, turn: state.turn === 'b' ? 'r' : 'b' };
+}
+
+function evalBoard(bd){
+  let s = 0;
+  for (let r = 0; r < 8; r++)
+    for (let c = 0; c < 8; c++){
+      const p = bd[r][c];
+      if (p === null) continue;
+      let v = 100;
+      if (p === 'bk' || p === 'rk') v = 165;
+      else v += p === 'b' ? r : (7 - r);
+      if (r === 0 && p[0] === 'b') v += 8;
+      if (r === 7 && p[0] === 'r') v += 8;
+      if (r >= 2 && r <= 5 && c >= 2 && c <= 5) v += 6;
+      s += p[0] === 'r' ? v : -v;
+    }
+  return s;
+}
+
+const MATE = 100000;
+
+function minimax(state, depth, alpha, beta, ply){
+  const ms = movesFor(state);
+  if (!ms.length){
+    const side = state.turn;
+    return [side === 'b' ? -MATE + ply : MATE - ply, null];
+  }
+  if (depth === 0) return [evalBoard(state.bd), null];
+  const redTurn = state.turn === 'r';
+  let best = redTurn ? -MATE - 1 : MATE + 1, bestMv = null;
+  for (const mv of ms){
+    const [sc] = minimax(applyMove(state, mv), depth - 1, alpha, beta, ply + 1);
+    if (redTurn){
+      if (sc > best){ best = sc; bestMv = mv; }
+      if (best > alpha) alpha = best;
+    } else {
+      if (sc < best){ best = sc; bestMv = mv; }
+      if (best < beta) beta = best;
+    }
+    if (beta <= alpha) break;
+  }
+  return [best, bestMv];
+}
+
+const LEVELS = { l1: 2, l2: 4, l3: 6 };
+
+function chooseMove(state, level){
+  return minimax(state, LEVELS[level], -MATE - 1, MATE + 1, 0)[1];
+}
+
+function pgnOf(mv){
+  const files = 'abcdefgh';
+  const sq = (r, c) => files[c] + (8 - r);
+  let s = sq(mv.fr, mv.fc);
+  if (mv.caps.length){
+    s += 'x' + sq(mv.tr, mv.tc);
+  } else {
+    s += '-' + sq(mv.tr, mv.tc);
+  }
+  return s;
+}
+
+/* ==================== 纯函数区终 ==================== */
+
+const $ = id => document.getElementById(id);
+const state = {
+  game: initState(),
+  playerSide: 'b', level: 'l2',
+  history: [], pgns: [],
+  sel: null, over: false, thinking: false,
+  lastMove: null
+};
+const aiSide = () => state.playerSide === 'b' ? 'r' : 'b';
+
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+const pieceSVG = (p, crowned) => `
+<svg viewBox="0 0 40 40">
+  <circle class="shell" cx="20" cy="20" r="18" stroke-width="2"/>
+  <circle class="inner" cx="20" cy="20" r="13.5"/>
+  <circle class="inner" cx="20" cy="20" r="9.5"/>
+  <path class="star" d="M20 12 L22.2 17.6 L28 18 L23.6 21.8 L25 27.4 L20 24.2 L15 27.4 L16.4 21.8 L12 18 L17.8 17.6 Z"/>
+  <g class="crown-wrap" ${crowned ? '' : 'display:none'}>
+    <path class="crown" d="M13 24 L13 18 L16.4 21 L20 15.5 L23.6 21 L27 18 L27 24 Z"/>
+  </g>
+  <circle class="halo" cx="20" cy="20" r="19.4"/>
+</svg>`;
+
+function renderBoard(opts){
+  opts = opts || {};
+  const g = state.game;
+  const board = $('board');
+  const legal = movesFor(g);
+  const forced = legal.some(m => m.caps.length);
+  board.innerHTML = '';
+  for (let r = 0; r < 8; r++)
+    for (let c = 0; c < 8; c++){
+      const dark = (r + c) % 2 === 1;
+      const sq = document.createElement('div');
+      sq.className = 'sq' + (dark ? ' dark' : '');
+      sq.dataset.r = r; sq.dataset.c = c;
+      if (dark && (c === 0 || r === 7))
+        sq.innerHTML = `<span class="coord">${c === 0 ? String(8 - r) : ''}${r === 7 ? 'abcdefgh'[c] : ''}</span>`;
+      if (state.lastMove){
+        if (state.lastMove.fr === r && state.lastMove.fc === c) sq.classList.add('lastfrom');
+        if (state.lastMove.tr === r && state.lastMove.tc === c) sq.classList.add('lastto');
+      }
+      if (dark){
+        const p = g.bd[r][c];
+        if (p){
+          const el = document.createElement('div');
+          el.className = 'piece ' + p[0] + (p.length > 1 ? ' king' : '');
+          if (opts.landed && opts.landed.tr === r && opts.landed.tc === c) el.classList.add('landed');
+          if (opts.crowned && opts.crowned.tr === r && opts.crowned.tc === c) el.classList.add('crowned');
+          if (opts.taken && opts.taken.some(t => t[0] === r && t[1] === c)) el.classList.add('taken');
+          if (state.sel && state.sel.fr === r && state.sel.fc === c) el.classList.add('sel');
+          el.innerHTML = pieceSVG(p, p.length > 1);
+          sq.appendChild(el);
+          const clickable = !state.over && !state.thinking && p[0] === state.playerSide
+            && g.turn === state.playerSide;
+          if (clickable){
+            el.setAttribute('tabindex', '0');
+            el.setAttribute('role', 'button');
+            el.setAttribute('aria-label', `${p[0] === 'b' ? '黑' : '红'}${p.length > 1 ? '王' : '兵'} ${'abcdefgh'[c]}${8 - r}`);
+            el.addEventListener('click', () => onPick(r, c));
+            el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); onPick(r, c); } });
+          }
+          if (forced && p[0] === state.playerSide && legal.some(m => m.fr === r && m.fc === c))
+            sq.classList.add('danger');
+        } else {
+          const dotMv = state.sel && legal.find(m =>
+            m.fr === state.sel.fr && m.fc === state.sel.fc && m.tr === r && m.tc === c);
+          if (dotMv){
+            const d = document.createElement('span');
+            d.className = 'dot';
+            sq.appendChild(d);
+            sq.setAttribute('tabindex', '0');
+            sq.setAttribute('role', 'button');
+            sq.setAttribute('aria-label', '落子 ' + 'abcdefgh'[c] + (8 - r));
+            sq.addEventListener('click', () => onDrop(dotMv));
+            sq.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); onDrop(dotMv); } });
+          }
+        }
+      }
+      board.appendChild(sq);
+    }
+  $('turnPip').className = 'pip ' + g.turn;
+  $('turnTxt').textContent = state.over ? '棋局终了'
+    : (g.turn === state.playerSide ? (state.playerSide === 'b' ? '黑方行棋（你）' : '红方行棋（你）')
+    : (aiSide() === 'b' ? '黑方行棋（维齐尔）' : '红方行棋（维齐尔）'));
+  let cb = 0, cr = 0;
+  for (const m of state.pgns) if (m.caps) cb += m.caps.length;
+  const totalPieces = side => {
+    let n = 0;
+    for (const row of g.bd) for (const p of row) if (p && p[0] === side) n += 1;
+    return n;
+  };
+  $('capB').textContent = totalPieces('r');
+  $('capR').textContent = totalPieces('b');
+  $('btnUndo').disabled = state.thinking || state.history.length === 0;
+}
+
+function renderScat(){
+  const ul = $('scat');
+  ul.innerHTML = state.pgns.map((m, i) =>
+    `<li><span class="n">${i + 1}.</span><span class="who">${m.who}</span><span class="mv">${m.s}</span></li>`).join('')
+    || '<li><span class="n">—</span><span class="mv">尚未落子</span></li>';
+  ul.scrollTop = ul.scrollHeight;
+}
+
+function onPick(r, c){
+  const legal = movesFor(state.game).filter(m => m.fr === r && m.fc === c);
+  if (!legal.length) return;
+  if (state.sel && state.sel.fr === r && state.sel.fc === c){
+    state.sel = null;
+    renderBoard();
+    return;
+  }
+  state.sel = { fr: r, fc: c };
+  renderBoard();
+}
+
+function onDrop(mv){
+  commit(mv);
+}
+
+function commit(mv){
+  const g = state.game;
+  state.history.push({ game: g, pgns: state.pgns.length, lastMove: state.lastMove });
+  const crowned = (g.bd[mv.fr][mv.fc] === 'b' && mv.tr === 7) || (g.bd[mv.fr][mv.fc] === 'r' && mv.tr === 0);
+  state.pgns.push({ who: g.turn === 'b' ? '黑' : '红', s: pgnOf(mv), caps: mv.caps.length });
+  state.game = applyMove(g, mv);
+  state.lastMove = mv;
+  state.sel = null;
+  renderBoard({ landed: mv, taken: mv.caps, crowned: crowned ? mv : null });
+  renderScat();
+  setTimeout(() => { if (!state.over) renderBoard(); }, 350);
+  setTimeout(checkEndAndAI, 380);
+}
+
+function checkEndAndAI(){
+  const g = state.game;
+  const legal = movesFor(g);
+  if (!legal.length){
+    endGame(aiSide() === g.turn ? 'player' : 'ai', 'stuck');
+    return;
+  }
+  let pb = 0, pr = 0;
+  for (const row of g.bd) for (const p of row){ if (p){ p[0] === 'b' ? pb++ : pr++; } }
+  if (!pb || !pr){
+    endGame(pb ? 'player' : 'ai', 'wipe');
+    return;
+  }
+  if (g.turn === aiSide()) scheduleAI();
+}
+
+function scheduleAI(){
+  if (state.over || state.thinking) return;
+  state.thinking = true;
+  $('think').style.display = '';
+  renderBoard();
+  setTimeout(() => {
+    if (state.over || state.game.turn !== aiSide()){
+      state.thinking = false;
+      $('think').style.display = 'none';
+      return;
+    }
+    const mv = chooseMove(state.game, state.level);
+    state.thinking = false;
+    $('think').style.display = 'none';
+    if (!mv){ state.thinking = false; checkEndAndAI(); return; }
+    const crowned = (state.game.bd[mv.fr][mv.fc] === 'b' && mv.tr === 7)
+      || (state.game.bd[mv.fr][mv.fc] === 'r' && mv.tr === 0);
+    state.history.push({ game: state.game, pgns: state.pgns.length, lastMove: state.lastMove });
+    state.pgns.push({ who: aiSide() === 'b' ? '黑' : '红', s: pgnOf(mv), caps: mv.caps.length });
+    state.game = applyMove(state.game, mv);
+    state.lastMove = mv;
+    renderBoard({ landed: mv, taken: mv.caps, crowned: crowned ? mv : null });
+    renderScat();
+    const legal = movesFor(state.game);
+    if (!legal.length) endGame('player', 'stuck');
+    else {
+      let pb = 0, pr = 0;
+      for (const row of state.game.bd) for (const p of row){ if (p){ p[0] === 'b' ? pb++ : pr++; } }
+      if (!pb || !pr) endGame(pr ? 'player' : 'ai', 'wipe');
+    }
+  }, 380);
+}
+
+function endGame(winner, why){
+  state.over = true;
+  state.thinking = false;
+  $('think').style.display = 'none';
+  renderBoard();
+  const playerWon = winner === 'player';
+  $('endTitle').textContent = playerWon ? '棋 案 得 胜' : '维 齐 尔 得 胜';
+  $('endVerdict').textContent = playerWon
+    ? (why === 'wipe' ? '敌军尽墨——你的咖啡先凉在败者一侧' : '对手困毙无路——此局记你名下')
+    : (why === 'wipe' ? '全军覆没——维齐尔的咖啡还冒着热气' : '你已无路可走——记一败，学一手');
+  $('endMeta').textContent = `计 ${state.pgns.length} 手 · ${$('segLvl').querySelector('[aria-pressed="true"]').textContent}`;
+  $('endScat').innerHTML = state.pgns.map((m, i) =>
+    `<li><span class="n">${i + 1}.</span><span class="who">${m.who}</span><span class="mv">${m.s}</span></li>`).join('');
+  $('veilEnd').classList.add('show');
+}
+
+$('btnReview').addEventListener('click', () => $('veilEnd').classList.remove('show'));
+$('btnAgain').addEventListener('click', () => { $('veilEnd').classList.remove('show'); newGame(); });
+
+function newGame(){
+  state.game = initState();
+  state.history = [];
+  state.pgns = [];
+  state.sel = null;
+  state.over = false;
+  state.lastMove = null;
+  renderBoard();
+  renderScat();
+}
+
+$('btnNew').addEventListener('click', () => { newGame(); toast('新局已布'); });
+$('btnUndo').addEventListener('click', () => {
+  if (state.thinking || !state.history.length) return;
+  // 撤到玩家上次行棋前（AI 手+玩家手各一步）
+  let steps = 1;
+  const last = state.history[state.history.length - 1];
+  if (last && last.game.turn !== state.playerSide && state.history.length >= 2) steps = 2;
+  for (let i = 0; i < steps && state.history.length; i++){
+    const h = state.history.pop();
+    state.game = h.game;
+    state.pgns = state.pgns.slice(0, h.pgns);
+    state.lastMove = h.lastMove;
+  }
+  state.over = false;
+  state.sel = null;
+  renderBoard();
+  renderScat();
+  if (!state.over && state.game.turn === aiSide()) scheduleAI();
+});
+
+$('segSide').addEventListener('click', e => {
+  const b = e.target.closest('.opt');
+  if (!b) return;
+  $('segSide').querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', 'false'));
+  b.setAttribute('aria-pressed', 'true');
+  state.playerSide = b.dataset.side;
+  newGame();
+  if (state.game.turn === aiSide()) scheduleAI();
+});
+$('segLvl').addEventListener('click', e => {
+  const b = e.target.closest('.opt');
+  if (!b) return;
+  $('segLvl').querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', 'false'));
+  b.setAttribute('aria-pressed', 'true');
+  state.level = b.dataset.l;
+});
+
+$('btnHelp').addEventListener('click', () => { $('veilHelp').classList.add('show'); $('btnHelpClose').focus(); });
+$('btnHelpClose').addEventListener('click', () => $('veilHelp').classList.remove('show'));
+$('veilHelp').addEventListener('click', e => { if (e.target === $('veilHelp')) $('veilHelp').classList.remove('show'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape'){ $('veilHelp').classList.remove('show'); } });
+$('btnTheme').addEventListener('click', () => {
+  const cur = document.documentElement.dataset.theme;
+  const next = cur === 'day' ? 'night' : 'day';
+  document.documentElement.dataset.theme = next;
+  $('btnTheme').textContent = next === 'day' ? '烛 光' : '回 廊';
+});
+
+newGame();
+
+window.__rig = {
+  initState, movesFor, jumpsFrom, applyMove, evalBoard, minimax, chooseMove, pgnOf,
+  LEVELS, MATE,
+  state: () => state, render: () => renderBoard()
+};
+</script>
+</body>
+</html>
