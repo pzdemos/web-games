@@ -557,6 +557,7 @@ function onCell(e){
   state.turn = 3 - state.turn;
   refreshStatus();
   renderRecord();
+  renderBoard();
   if (state.mode !== 0 && state.turn !== state.humanColor) scheduleAI();
 }
 
@@ -643,6 +644,7 @@ function scheduleAI(){
     state.turn = 3 - state.turn;
     refreshStatus();
     renderRecord();
+    renderBoard();
   }, 620);
 }
 
