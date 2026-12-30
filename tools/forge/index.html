@@ -551,21 +551,22 @@ function randBytes(n){
   return b;
 }
 
+function cryptoRngFactory(){
+  let buf = new Uint8Array(0), idx = 0;
+  return function(){
+    if (idx + 4 > buf.length){ buf = randBytes(256); idx = 0; }
+    const v = ((buf[idx] << 24) | (buf[idx + 1] << 16) | (buf[idx + 2] << 8) | buf[idx + 3]) >>> 0;
+    idx += 4;
+    return v / 4294967296;
+  };
+}
+
 $('btnCast').addEventListener('click', () => {
   const alpha = buildAlpha(state.cfg);
   if (!alpha.length){ toast('字符集为空——至少留一坯'); return; }
-  // crypto 拒绝采样（防模偏）
-  const M = alpha.length;
-  const maxV = Math.floor(4294967296 / M) * M;
   const out = [];
-  let guard = 0;
-  while (out.length < state.n){
-    guard += 1;
-    if (guard > 100000){ toast('铸机卡壳——再试一次'); return; }
-    const b = randBytes(4);
-    const v = ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0;
-    if (v < maxV) out.push(alpha[v % M]);
-  }
+  for (let i = 0; i < state.n; i++)
+    out.push(forge(state.len, alpha, cryptoRngFactory()));
   state.out = out;
   renderOut();
   const coin = $('coin');
@@ -575,16 +576,9 @@ $('btnCast').addEventListener('click', () => {
 });
 
 $('btnPass').addEventListener('click', () => {
-  const out = [];
-  for (let i = 0; i < 5; i++){
-    const b = randBytes(4);
-    const v = ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0;
-    out.push(WORDS[v >>> 24]);
-  }
-  state.pass = out.map(w => [w, null]);
-  state.passRaw = out;
-  $('passList').innerHTML = state.pass.map((p, i) =>
-    `<li><span>${esc(out[i])}</span><button class="mini copy" data-i="${i}" aria-label="复制第 ${i + 1} 条">誊</button></li>`).join('');
+  const pass = passphrase(state.words, state.sep, cryptoRngFactory());
+  state.passRaw = [pass];
+  $('passList').innerHTML = `<li><span>${esc(pass)}</span><button class="mini copy" data-i="0" aria-label="复制密语">誊</button></li>`;
 });
 
 document.addEventListener('click', e => {
