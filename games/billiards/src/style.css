@@ -583,7 +583,7 @@ cursor: pointer;
     }
 
     /* Mobile Portrait Adaptation */
-    @media (max-width: 820px) {
+    @media (max-width: 820px), (max-height: 520px) and (pointer: coarse) {
 .app {
   padding: 6px 8px 8px;
   gap: 6px;
@@ -672,7 +672,7 @@ cursor: pointer;
     }
 
     /* 安全区与紧凑型手机 */
-    @media (max-width: 820px) {
+    @media (max-width: 820px), (max-height: 520px) and (pointer: coarse) {
 .app {
   padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
 }
@@ -690,6 +690,19 @@ cursor: pointer;
 .center-status { flex-direction: column; gap: 4px; align-items: center; }
 .toolbar-btns { flex-wrap: nowrap; justify-content: center; gap: 3px; }
 .toolbar-btns .icon-btn { font-size: 11px; padding: 4px 7px; }
+    }
+    /* 手机横屏：压缩 HUD 与控制条，保证桌子可视高度 */
+    @media (max-height: 520px) and (pointer: coarse) {
+.app { gap: 4px; }
+.hud { padding: 4px 8px; gap: 5px; }
+.player-card { padding: 4px 8px; min-width: 0; flex: 1 1 130px; }
+.p-name-row { font-size: 11px; }
+.player-meta { gap: 3px; }
+.turn-pill { font-size: 11px; padding: 3px 8px; white-space: nowrap; }
+.center-status { flex-direction: row; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; justify-content: center; }
+.toolbar-btns .icon-btn { font-size: 10px; padding: 0 6px; height: 28px; }
+.side-controls { padding: 6px 10px; gap: 6px; }
+.toast { top: 84px; }
     }
 
     /* Keycap Hint Bar */
@@ -782,7 +795,7 @@ padding: 12px;
     .key-table .k-col { display: flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
     .key-table .d-col { color: #dbe6ef; }
 
-    @media (max-width: 820px) {
+    @media (max-width: 820px), (max-height: 520px) and (pointer: coarse) {
 .pc-hint { display: none; }
 .mobile-hint { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; }
 .shoot-btn { width: auto; padding: 8px 12px; font-size: 11px; }
