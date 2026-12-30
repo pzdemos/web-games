@@ -18,6 +18,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
 
+  games/billiards:
+    dependencies:
+      ws:
+        specifier: ^8.18.0
+        version: 8.23.4
+
   games/brick:
     dependencies:
       '@wg/ui':
@@ -400,6 +406,18 @@ packages:
       terser:
         optional: true
 
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
 snapshots:
 
   '@esbuild/aix-ppc64@0.21.3':
@@ -631,3 +649,5 @@ snapshots:
       rollup: 4.62.4
     optionalDependencies:
       fsevents: 2.3.3
+
+  ws@8.23.4: {}

@@ -13,7 +13,8 @@
     "deploy": "pnpm -r build && pnpm run sync",
     "sync": "bash scripts/sync.sh",
     "preview": "pnpm -r --parallel preview",
-    "build:mines": "pnpm --filter ./games/mines build"
+    "build:mines": "pnpm --filter ./games/mines build",
+    "build:billiards": "pnpm --filter ./games/billiards build"
   },
   "devDependencies": {
     "vite": "^5.4.0"
