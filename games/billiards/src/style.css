@@ -931,12 +931,6 @@ kbd {
 .ctrl-label.hide-sm { display: none; }
 .hud.tools-open .toolbar-btns { display: flex; }
 .hud.tools-open .tools-toggle { background: rgba(34, 197, 139, 0.18); border-color: rgba(34, 197, 139, 0.4); }
-.table-wrap.portrait-table #gameCanvas {
-  transform: rotate(90deg);
-  max-width: none;
-  max-height: none;
-  flex-shrink: 0;
-}
 
 /* ===== 桌面增强（鼠标设备）：恢复桌面布局值 =====
    条件必须与 src/device.js 的 DESKTOP_MQ 完全一致（JS 侧以 !DESKTOP_MQ 判定移动行 UI） */

@@ -109,8 +109,8 @@ export function screenToWorld(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
   if (canvas.dataset.portrait === "1") {
     return {
-      x: ((clientY - rect.top) / rect.height) * WORLD_W,
-      y: ((rect.right - clientX) / rect.width) * WORLD_H
+      x: ((rect.bottom - clientY) / rect.height) * WORLD_W,
+      y: ((clientX - rect.left) / rect.width) * WORLD_H
     };
   }
   return {
@@ -783,7 +783,7 @@ window.__rig = {
     mode: S.mode, state: S.state, turn: S.turn, groups: S.groups, ballInHand: S.ballInHand, gameOver: S.gameOver,
     felt: S.currentFelt, cue: S.currentCue,
     mySeat: NET.mySeat, room: NET.room, peerJoined: NET.peerJoined,
-    shotCount: S.shotCount, power: S.power, potted: S.balls.filter(b => b.potted).map(b => b.id),
+    shotCount: S.shotCount, power: S.power, aimAngle: S.aimAngle, potted: S.balls.filter(b => b.potted).map(b => b.id),
     balls: S.balls.map(b => ({ id: b.id, x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10, potted: b.potted }))
   }),
   aim: (a) => { S.aimAngle = a; },

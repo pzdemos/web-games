@@ -2,7 +2,7 @@
 import { S } from './state.js';
 import { canvas, ctx, cueCanvas, cueCtx, fitCueOverlay } from './dom.js';
 import { WORLD_W, WORLD_H, FELT_L, FELT_R, FELT_T, FELT_B, FELT_W, FELT_H, BALL_R, HEAD_STRING_X, FOOT_SPOT_X, CENTER_Y, POCKETS, BALL_COLORS, BALL_PALETTES, FELT_BOUNCE_RGB, PRO_CUP_DOTS } from './constants.js';
-import { FELT_URLS, CUE_URLS } from './assets.js';
+import { FELT_URLS, FELT_PORTRAIT_URLS, CUE_URLS } from './assets.js';
 import { drawFxLayer, drawSpeedTrails } from './fx.js';
 import { qRotateVec } from './physics.js';
 import { FELT_ORDER } from './constants.js';
@@ -13,9 +13,10 @@ import { groupOf, getCueBall, canTargetEight } from './balls.js';
 import { winModal, keysModal, menuModal } from './dom.js';
 import { NET } from './netstate.js';
 
-export { tableImgs, cueImgs, render, fitCanvas };
+export { tableImgs, tablePortraitImgs, cueImgs, render, fitCanvas };
 
 const tableImgs = {};
+const tablePortraitImgs = {};
 const cueImgs = {};
 
 FELT_ORDER.forEach(key => {
@@ -23,6 +24,11 @@ FELT_ORDER.forEach(key => {
   ti.onload = () => { if (key === S.currentFelt) render(); };
   ti.src = FELT_URLS[key];
   tableImgs[key] = ti;
+
+  const pi = new Image();
+  pi.onload = () => { if (key === S.currentFelt) render(); };
+  pi.src = FELT_PORTRAIT_URLS[key];
+  tablePortraitImgs[key] = pi;
 
   const ci = new Image();
   ci.onload = () => { if (key === S.currentCue) render(); };
@@ -56,6 +62,7 @@ function drawNumberDisc(x, y, r, b, nVec, xAxisVec) {
 
   ctx.save();
   ctx.translate(x + dx, y + dy);
+  if (isPortrait()) ctx.rotate(Math.PI / 2);    // 竖屏 CTM 为 R(−π/2)，局部 +π/2 回正让数字与横屏同向
   ctx.rotate(rot);
   ctx.scale(1, Math.max(0.24, Math.min(1, zVis * 1.12)));
 
@@ -113,10 +120,15 @@ function drawBall(b) {
   const lx = (x - WORLD_W * 0.5) / (WORLD_W * 0.5);
   const ly = (y - WORLD_H * 0.5) / (WORLD_H * 0.5);
 
+  // 竖屏 CTM 为 R(−π/2)：给定的屏幕偏移 (dx,dy) 需先逆变换到世界 (−dy, dx) 才能在屏幕上落在同一侧；光源左上
+  const P = isPortrait();
+  const ox = (dx, dy) => (P ? -dy : dx);
+  const oy = (dx, dy) => (P ? dx : dy);
+
   // 1. Two-layer studio shadow: soft directional lamp shadow + tight contact AO underneath
   if (!b.potted) {
-    const sx = x + lx * 4.4 + 2.4;
-    const sy = y + ly * 4.4 + 3.6;
+    const sx = x + lx * 4.4 + ox(2.4, 3.6);
+    const sy = y + ly * 4.4 + oy(2.4, 3.6);
     const sg = ctx.createRadialGradient(sx, sy, r * 0.12, sx, sy, r * 1.32);
     sg.addColorStop(0, "rgba(0,0,0,0.48)");
     sg.addColorStop(0.55, "rgba(0,0,0,0.22)");
@@ -126,13 +138,14 @@ function drawBall(b) {
     ctx.arc(sx, sy, r * 1.32, 0, Math.PI * 2);
     ctx.fill();
 
-    const ao = ctx.createRadialGradient(x + 0.6, y + 1.4, r * 0.08, x + 0.6, y + 1.4, r * 0.96);
+    const ax = x + ox(0.6, 1.4), ay = y + oy(0.6, 1.4);
+    const ao = ctx.createRadialGradient(ax, ay, r * 0.08, ax, ay, r * 0.96);
     ao.addColorStop(0, "rgba(0,0,0,0.58)");
     ao.addColorStop(0.65, "rgba(0,0,0,0.20)");
     ao.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = ao;
     ctx.beginPath();
-    ctx.arc(x + 0.6, y + 1.4, r * 0.96, 0, Math.PI * 2);
+    ctx.arc(ax, ay, r * 0.96, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -146,7 +159,7 @@ function drawBall(b) {
 
   // 2. Phenolic resin base sphere with rich radial pigment depth
   if (isStripe) {
-    const bg = ctx.createRadialGradient(x - r * 0.30, y - r * 0.34, r * 0.08, x, y, r * 1.06);
+    const bg = ctx.createRadialGradient(x + ox(-r * 0.30, -r * 0.34), y + oy(-r * 0.30, -r * 0.34), r * 0.08, x, y, r * 1.06);
     bg.addColorStop(0, "#fffdf8");
     bg.addColorStop(0.64, "#f4eee0");
     bg.addColorStop(0.90, "#dcd2bc");
@@ -173,7 +186,7 @@ function drawBall(b) {
     ctx.fill();
     ctx.restore();
   } else {
-    const bg = ctx.createRadialGradient(x - r * 0.30, y - r * 0.34, r * 0.08, x, y, r * 1.08);
+    const bg = ctx.createRadialGradient(x + ox(-r * 0.30, -r * 0.34), y + oy(-r * 0.30, -r * 0.34), r * 0.08, x, y, r * 1.08);
     bg.addColorStop(0, pal.hi);
     bg.addColorStop(0.50, pal.mid);
     bg.addColorStop(0.88, pal.lo);
@@ -213,7 +226,7 @@ function drawBall(b) {
   }
 
   // 4. Spherical ambient occlusion & subtle table-felt bounce rim light
-  const shade = ctx.createRadialGradient(x - r * 0.28, y - r * 0.32, r * 0.12, x, y, r * 1.03);
+  const shade = ctx.createRadialGradient(x + ox(-r * 0.28, -r * 0.32), y + oy(-r * 0.28, -r * 0.32), r * 0.12, x, y, r * 1.03);
   shade.addColorStop(0, "rgba(255,255,255,0.16)");
   shade.addColorStop(0.50, "rgba(255,255,255,0)");
   shade.addColorStop(0.80, "rgba(0,0,0,0.18)");
@@ -222,7 +235,7 @@ function drawBall(b) {
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
 
   const bounceRgb = FELT_BOUNCE_RGB[S.currentFelt] || FELT_BOUNCE_RGB.emerald;
-  const rim = ctx.createRadialGradient(x + r * 0.24, y + r * 0.34, r * 0.45, x, y, r * 1.02);
+  const rim = ctx.createRadialGradient(x + ox(r * 0.24, r * 0.34), y + oy(r * 0.24, r * 0.34), r * 0.45, x, y, r * 1.02);
   rim.addColorStop(0, `rgba(${bounceRgb}, 0)`);
   rim.addColorStop(0.82, `rgba(${bounceRgb}, 0.20)`);
   rim.addColorStop(1, `rgba(${bounceRgb}, 0.36)`);
@@ -230,8 +243,8 @@ function drawBall(b) {
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
 
   // 5. Dual-layer clearcoat lacquer specular highlights (shifts subtly relative to overhead lamp)
-  const hx = x - r * 0.30 - lx * r * 0.08;
-  const hy = y - r * 0.33 - ly * r * 0.08;
+  const hx = x + ox(-r * 0.30, -r * 0.33) - lx * r * 0.08;
+  const hy = y + oy(-r * 0.30, -r * 0.33) - ly * r * 0.08;
   const specHalo = ctx.createRadialGradient(hx, hy, r * 0.02, hx, hy, r * 0.42);
   specHalo.addColorStop(0, "rgba(255,255,255,0.86)");
   specHalo.addColorStop(0.32, "rgba(255,255,255,0.36)");
@@ -243,8 +256,8 @@ function drawBall(b) {
 
   // Crisp curved softbox window reflection
   ctx.save();
-  ctx.translate(hx + r * 0.02, hy + r * 0.01);
-  ctx.rotate(-Math.PI * 0.24);
+  ctx.translate(hx + ox(r * 0.02, r * 0.01), hy + oy(r * 0.02, r * 0.01));
+  ctx.rotate((P ? Math.PI / 2 : 0) - Math.PI * 0.24);
   ctx.fillStyle = "rgba(255,255,255,0.92)";
   ctx.beginPath();
   ctx.ellipse(0, 0, r * 0.20, r * 0.105, 0, 0, Math.PI * 2);
@@ -254,7 +267,7 @@ function drawBall(b) {
   // Subtle secondary cool rim specular on lower-right curve
   ctx.fillStyle = "rgba(220,238,255,0.22)";
   ctx.beginPath();
-  ctx.ellipse(x + r * 0.38, y + r * 0.36, r * 0.14, r * 0.06, -Math.PI * 0.25, 0, Math.PI * 2);
+  ctx.ellipse(x + ox(r * 0.38, r * 0.36), y + oy(r * 0.38, r * 0.36), r * 0.14, r * 0.06, (P ? Math.PI / 2 : 0) - Math.PI * 0.25, 0, Math.PI * 2);
   ctx.fill();
 
   // Darkening as ball drops into pocket
@@ -362,6 +375,8 @@ function drawAimGuide(cue) {
   ctx.restore();
 }
 
+function isPortrait() { return canvas.dataset.portrait === "1"; }
+
 function drawCueStick(cue) {
   // Clear full-viewport overlay every frame
   cueCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
@@ -372,7 +387,7 @@ function drawCueStick(cue) {
   const rect = canvas.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
   const portrait = canvas.dataset.portrait === "1";
-  const scale = portrait ? rect.height / WORLD_W : rect.width / WORLD_W;
+  const scale = portrait ? rect.width / WORLD_H : rect.width / WORLD_W;
 
   const angle = S.state === "strike_anim" ? S.strikeAngle : S.aimAngle;
   let pullback = 24 + S.power * 135;
@@ -389,8 +404,8 @@ function drawCueStick(cue) {
 
   cueCtx.save();
   if (portrait) {
-    cueCtx.translate(rect.right - cue.y * scale, rect.top + cue.x * scale);
-    cueCtx.rotate(Math.PI / 2);
+    cueCtx.translate(rect.left + cue.y * scale, rect.top + (WORLD_W - cue.x) * scale);
+    cueCtx.rotate(-Math.PI / 2);   // 竖屏 CTM 为 R(−π/2)：杆本地系需 M·R(angle+π) = R(angle+π/2)
   } else {
     cueCtx.translate(rect.left + cue.x * scale, rect.top + cue.y * scale);
   }
@@ -428,7 +443,9 @@ function drawCueStick(cue) {
 }
 
 function render() {
-  ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+  const portrait = isPortrait();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   ctx.save();
   if (S.shakeMag > 0.1) {
@@ -436,11 +453,19 @@ function render() {
   }
 
   // 1. Real generated pool table background
-  const activeTable = tableImgs[S.currentFelt];
-  if (activeTable && activeTable.complete && activeTable.naturalWidth > 0) {
-    ctx.drawImage(activeTable, 0, 0, WORLD_W, WORLD_H);
+  if (portrait) {
+    const img = tablePortraitImgs[S.currentFelt];
+    const feltReady = img && img.complete && img.naturalWidth;
+    if (feltReady) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.transform(0, -1, 1, 0, 0, WORLD_W); // 世界(x,y) → 画布(y, W−x)
+    if (!feltReady) drawFallbackTable();
   } else {
-    drawFallbackTable();
+    const activeTable = tableImgs[S.currentFelt];
+    if (activeTable && activeTable.complete && activeTable.naturalWidth > 0) {
+      ctx.drawImage(activeTable, 0, 0, WORLD_W, WORLD_H);
+    } else {
+      drawFallbackTable();
+    }
   }
 
   // 2. Highlight head string when placing break/kitchen ball-in-hand
@@ -483,8 +508,8 @@ function render() {
   }
 
   // 6. Real transparent cue stick on unclipped viewport overlay
-  drawCueStick(cue);
   ctx.restore();
+  drawCueStick(cue);
 }
 
 // ============================================================
@@ -494,16 +519,18 @@ function fitCanvas() {
   const wrap = document.getElementById("tableWrap");
   const rect = wrap.getBoundingClientRect();
   const portrait = isPortraitTable() && rect.height > rect.width;
-  wrap.classList.toggle("portrait-table", portrait);
   canvas.dataset.portrait = portrait ? "1" : "";
   const aspect = WORLD_W / WORLD_H;
   let cw, ch;
   if (portrait) {
-    ch = Math.min(rect.height, rect.width / (WORLD_H / WORLD_W));
-    cw = ch * (WORLD_H / WORLD_W);
-    canvas.style.width = Math.max(135, Math.floor(ch)) + "px";
-    canvas.style.height = Math.max(240, Math.floor(cw)) + "px";
+    canvas.width = WORLD_H; canvas.height = WORLD_W;
+    const availW = rect.width, availH = rect.height;
+    let cw = availW, ch = cw * (WORLD_W / WORLD_H);
+    if (ch > availH) { ch = availH; cw = ch * (WORLD_H / WORLD_W); }
+    canvas.style.width = Math.max(135, Math.floor(cw)) + "px";
+    canvas.style.height = Math.max(240, Math.floor(ch)) + "px";
   } else {
+    canvas.width = WORLD_W; canvas.height = WORLD_H;
     cw = rect.width;
     ch = cw / aspect;
     if (ch > rect.height) {
