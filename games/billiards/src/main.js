@@ -18,6 +18,7 @@ let draggingSpin = false;
 let pointerMode = null; // "cueball" | "pull" | "touchaim"
 let activePointerId = null;
 let isDraggingPower = false;
+let pullIsTouch = false;
 let isDraggingAim = false;
 let isDraggingCueBall = false;
 let shiftCharging = false;
@@ -117,6 +118,65 @@ export function screenToWorld(clientX, clientY) {
   };
 }
 
+// Spin pad interaction
+function handleSpinPointer(e) {
+  const rect = elSpinPad.getBoundingClientRect();
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.5;
+  const r = rect.width * 0.5;
+  setSpin((e.clientX - cx) / r, -(e.clientY - cy) / r);
+  if (draggingSpin) playChalkScuff();
+}
+elSpinPad.addEventListener("pointerdown", (e) => {
+  ensureAudio();
+  draggingSpin = true;
+  try { elSpinPad.setPointerCapture(e.pointerId); } catch (_) {}
+  handleSpinPointer(e);
+});
+elSpinPad.addEventListener("pointermove", (e) => {
+  if (!draggingSpin) return;
+  handleSpinPointer(e);
+});
+elSpinPad.addEventListener("pointerup", () => { draggingSpin = false; });
+elSpinPad.addEventListener("pointercancel", () => { draggingSpin = false; });
+elSpinPad.addEventListener("dblclick", () => setSpin(0, 0));
+
+// Power track interaction
+function handlePowerPointer(e) {
+  const rect = elPowerTrack.getBoundingClientRect();
+  const isMobileRow = window.matchMedia("(max-width: 820px), (max-height: 520px) and (pointer: coarse)").matches;
+  const t = isMobileRow ? (e.clientX - rect.left) / rect.width : (e.clientY - rect.top) / rect.height;
+  S.power = Math.max(0, Math.min(1, t));
+  updatePowerUI();
+}
+elPowerTrack.addEventListener("pointerdown", (e) => {
+  if (S.state !== "aiming" || !canLocalAim()) return;
+  ensureAudio();
+  isDraggingPower = true;
+  try { elPowerTrack.setPointerCapture(e.pointerId); } catch (_) {}
+  handlePowerPointer(e);
+});
+elPowerTrack.addEventListener("pointermove", (e) => {
+  if (!isDraggingPower) return;
+  handlePowerPointer(e);
+});
+elPowerTrack.addEventListener("pointerup", () => {
+  if (!isDraggingPower) return;
+  isDraggingPower = false;
+  if (S.power >= 0.05) {
+    initiateShot(S.aimAngle, S.power, S.spinX, S.spinY);
+  } else {
+    S.power = 0;
+    updatePowerUI();
+  }
+});
+elPowerTrack.addEventListener("pointercancel", () => {
+  if (!isDraggingPower) return;
+  isDraggingPower = false;
+  S.power = 0;
+  updatePowerUI();
+});
+
 canvas.addEventListener("pointerdown", (e) => {
   if (S.state !== "aiming" || !canLocalAim()) return;
   ensureAudio();
@@ -124,7 +184,7 @@ canvas.addEventListener("pointerdown", (e) => {
   const cue = getCueBall();
   if (!cue) return;
   activePointerId = e.pointerId;
-  canvas.setPointerCapture(e.pointerId);
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
 
   // Dragging cue ball in ball-in-hand
   if (S.ballInHand && Math.hypot(pt.x - cue.x, pt.y - cue.y) < BALL_R * 2.6) {
@@ -133,7 +193,15 @@ canvas.addEventListener("pointerdown", (e) => {
     return;
   }
 
-  if (e.pointerType === "touch") {
+  if (e.pointerType === "touch" && !S.ballInHand && Math.hypot(pt.x - cue.x, pt.y - cue.y) < BALL_R * 3.4) {
+    // 触屏：按在母球附近向后拉杆蓄力，松手即出杆（拉回母球可取消）
+    pointerMode = "pull";
+    pullIsTouch = true;
+    isDraggingPower = true;
+    dragStart = { x: pt.x, y: pt.y };
+    S.power = 0;
+    updatePowerUI();
+  } else if (e.pointerType === "touch") {
     // On touchscreens, dragging on canvas rotates aim smoothly without blocking the cue ball
     pointerMode = "touchaim";
     isDraggingAim = true;
@@ -143,6 +211,7 @@ canvas.addEventListener("pointerdown", (e) => {
     // On PC: point aims, click-and-drag pulls cue stick back to charge S.power
     if (!S.aimLocked) S.aimAngle = Math.atan2(pt.y - cue.y, pt.x - cue.x);
     pointerMode = "pull";
+    pullIsTouch = false;
     isDraggingPower = true;
     dragStart = { x: pt.x, y: pt.y };
     S.power = 0;
@@ -186,7 +255,9 @@ canvas.addEventListener("pointermove", (e) => {
     const dx = dragStart.x - pt.x;
     const dy = dragStart.y - pt.y;
     const pullback = dx * Math.cos(S.aimAngle) + dy * Math.sin(S.aimAngle);
-    S.power = Math.max(0, Math.min(1, pullback / 220));
+    S.power = pullIsTouch
+      ? Math.max(0, Math.min(1, (pullback - 40) / 180))
+      : Math.max(0, Math.min(1, pullback / 220));
     updatePowerUI();
     return;
   }
@@ -211,6 +282,19 @@ canvas.addEventListener("pointerup", (e) => {
       S.power = 0;
       updatePowerUI();
     }
+  }
+  pointerMode = null;
+  activePointerId = null;
+});
+
+canvas.addEventListener("pointercancel", (e) => {
+  if (e.pointerId !== activePointerId) return;
+  isDraggingCueBall = false;
+  isDraggingAim = false;
+  if (pointerMode === "pull") {
+    isDraggingPower = false;
+    S.power = 0;
+    updatePowerUI();
   }
   pointerMode = null;
   activePointerId = null;
@@ -254,7 +338,7 @@ if (btnShoot) {
   btnShoot.addEventListener("click", () => {
     if (S.state !== "aiming" || !canLocalAim()) return;
     ensureAudio();
-    const p = S.power >= 0.05 ? power : 0.45;
+    const p = S.power >= 0.05 ? S.power : 0.45;
     initiateShot(S.aimAngle, p, S.spinX, S.spinY);
   });
 }
@@ -304,7 +388,7 @@ window.addEventListener("keydown", (e) => {
     if (menuModal.classList.contains("open") || winModal.classList.contains("open") || keysModal.classList.contains("open")) return;
     e.preventDefault();
     ensureAudio();
-    const p = S.power >= 0.05 ? power : 0.45;
+    const p = S.power >= 0.05 ? S.power : 0.45;
     initiateShot(S.aimAngle, p, S.spinX, S.spinY);
   } else if (k === "Escape") {
     isDraggingPower = false;
@@ -706,7 +790,7 @@ window.__rig = {
   shoot: (a, p) => {
     S.power = Math.max(0.06, Math.min(1, p === undefined ? 0.6 : p));
     updatePowerUI();
-    initiateShot(a === undefined ? aimAngle : a, S.power, S.spinX, S.spinY);
+    initiateShot(a === undefined ? S.aimAngle : a, S.power, S.spinX, S.spinY);
   },
   rack: setupRack,
   net: NET

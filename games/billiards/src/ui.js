@@ -138,7 +138,7 @@ function setSpin(sx, sy) {
 function updatePowerUI() {
   const pct = Math.round(S.power * 100);
   elPowerVal.textContent = pct + "%";
-  const isMobileRow = window.matchMedia("(max-width: 820px)").matches;
+  const isMobileRow = window.matchMedia("(max-width: 820px), (max-height: 520px) and (pointer: coarse)").matches;
   if (isMobileRow) {
     elPowerFill.style.width = pct + "%";
     elPowerFill.style.height = "100%";
