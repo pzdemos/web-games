@@ -525,7 +525,7 @@ const state = {
 };
 const $ = id => document.getElementById(id);
 
-function bindSeg(id, key, attr){
+function bindSeg(id, key, attr, after){
   const seg = $(id);
   seg.addEventListener('click', e => {
     const b = e.target.closest('.opt');
@@ -533,11 +533,12 @@ function bindSeg(id, key, attr){
     seg.querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', 'false'));
     b.setAttribute('aria-pressed', 'true');
     state[key] = attr === 'n' ? parseInt(b.dataset.n, 10) : b.dataset[attr || key];
+    if (after) after();
   });
 }
 bindSeg('segVer', 'ver', 'v');
 bindSeg('segN', 'n', 'n');
-bindSeg('segFmt', 'fmt', 'f');
+bindSeg('segFmt', 'fmt', 'f', renderOut);
 
 function toast(msg){
   const t = $('toast');
@@ -718,7 +719,7 @@ function updateColl(){
   const p = collisionProb(n);
   $('collN').textContent = fmtCount(Math.round(n));
   let pTxt;
-  if (p < 1e-12) pTxt = '≈ 0（不可遇）';
+  if (p < 1e-12) pTxt = '0（不可遇）';
   else if (p < 0.0001) pTxt = sciNumber(p, 3);
   else pTxt = (p * 100).toPrecision(3) + ' %';
   $('collP').textContent = pTxt;
