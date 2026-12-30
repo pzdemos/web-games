@@ -212,7 +212,7 @@ border-color: rgba(239, 83, 80, 0.55);
 color: #ffb3b1;
     }
 
-    .tools-toggle { display: none; }
+    .icon-btn.tools-toggle { display: none; }
     .toolbar-btns {
 display: flex;
 align-items: center;
@@ -616,7 +616,7 @@ cursor: pointer;
   gap: 6px;
   position: relative;
 }
-.tools-toggle { display: inline-flex; }
+.icon-btn.tools-toggle { display: inline-flex; }
 .toolbar-btns {
   display: none;
   position: absolute;
