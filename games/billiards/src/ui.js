@@ -5,6 +5,7 @@ import { NET } from './netstate.js';
 import { AVATAR_URLS } from './assets.js';
 import { BALL_COLORS } from './constants.js';
 import { groupOf, canTargetEight } from './balls.js';
+import { isMobileRow } from './device.js';
 
 let toastTimer = null;
 
@@ -138,8 +139,8 @@ function setSpin(sx, sy) {
 function updatePowerUI() {
   const pct = Math.round(S.power * 100);
   elPowerVal.textContent = pct + "%";
-  const isMobileRow = window.matchMedia("(max-width: 820px), (max-height: 520px) and (pointer: coarse)").matches;
-  if (isMobileRow) {
+  const rowLayout = isMobileRow();
+  if (rowLayout) {
     elPowerFill.style.width = pct + "%";
     elPowerFill.style.height = "100%";
     elPowerHandle.style.left = `calc(${pct * 0.82}% + 6px)`;

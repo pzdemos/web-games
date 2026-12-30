@@ -6,6 +6,7 @@ import { FELT_URLS, CUE_URLS } from './assets.js';
 import { drawFxLayer, drawSpeedTrails } from './fx.js';
 import { qRotateVec } from './physics.js';
 import { FELT_ORDER } from './constants.js';
+import { isPortraitTable, onDeviceChange } from './device.js';
 import { canLocalAim } from './netstate.js';
 import { updatePowerUI } from './ui.js';
 import { groupOf, getCueBall, canTargetEight } from './balls.js';
@@ -489,12 +490,10 @@ function render() {
 // ============================================================
 // 13. RESPONSIVE CANVAS FIT (PC & MOBILE)
 // ============================================================
-const PORTRAIT_TABLE_MQ = "(max-width: 820px) and (orientation: portrait) and (pointer: coarse)";
-
 function fitCanvas() {
   const wrap = document.getElementById("tableWrap");
   const rect = wrap.getBoundingClientRect();
-  const portrait = window.matchMedia(PORTRAIT_TABLE_MQ).matches && rect.height > rect.width;
+  const portrait = isPortraitTable() && rect.height > rect.width;
   wrap.classList.toggle("portrait-table", portrait);
   canvas.dataset.portrait = portrait ? "1" : "";
   const aspect = WORLD_W / WORLD_H;
@@ -518,6 +517,7 @@ function fitCanvas() {
   updatePowerUI();
 }
 window.addEventListener("resize", fitCanvas);
+onDeviceChange(fitCanvas);
 
 // ============================================================
 // 14. MAIN LOOP

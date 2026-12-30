@@ -13,6 +13,7 @@ import { setFelt, setCue, drawThemePreviews } from './themes.js';
 import { showToast, updateHUD, setSpin, updatePowerUI, applyAvatars } from './ui.js';
 import { computeAIShot } from './ai.js';
 import { ensureAudio, toggleSound, playCueStrike, playChalkScuff, playChime } from './audio.js';
+import { isMobileRow } from './device.js';
 
 let draggingSpin = false;
 let pointerMode = null; // "cueball" | "pull" | "touchaim"
@@ -144,8 +145,8 @@ elSpinPad.addEventListener("dblclick", () => setSpin(0, 0));
 // Power track interaction
 function handlePowerPointer(e) {
   const rect = elPowerTrack.getBoundingClientRect();
-  const isMobileRow = window.matchMedia("(max-width: 820px), (max-height: 520px) and (pointer: coarse)").matches;
-  const t = isMobileRow ? (e.clientX - rect.left) / rect.width : (e.clientY - rect.top) / rect.height;
+  const rowLayout = isMobileRow();
+  const t = rowLayout ? (e.clientX - rect.left) / rect.width : (e.clientY - rect.top) / rect.height;
   S.power = Math.max(0, Math.min(1, t));
   updatePowerUI();
 }
@@ -193,22 +194,8 @@ canvas.addEventListener("pointerdown", (e) => {
     return;
   }
 
-  if (e.pointerType === "touch" && !S.ballInHand && Math.hypot(pt.x - cue.x, pt.y - cue.y) < BALL_R * 3.4) {
-    // 触屏：按在母球附近向后拉杆蓄力，松手即出杆（拉回母球可取消）
-    pointerMode = "pull";
-    pullIsTouch = true;
-    isDraggingPower = true;
-    dragStart = { x: pt.x, y: pt.y };
-    S.power = 0;
-    updatePowerUI();
-  } else if (e.pointerType === "touch") {
-    // On touchscreens, dragging on canvas rotates aim smoothly without blocking the cue ball
-    pointerMode = "touchaim";
-    isDraggingAim = true;
-    lastAimDragX = pt.x;
-    lastAimDragY = pt.y;
-  } else {
-    // On PC: point aims, click-and-drag pulls cue stick back to charge S.power
+  if (e.pointerType === "mouse") {
+    // 鼠标增强：按下即瞄准到点击点，拖动拉杆蓄力
     if (!S.aimLocked) S.aimAngle = Math.atan2(pt.y - cue.y, pt.x - cue.x);
     pointerMode = "pull";
     pullIsTouch = false;
@@ -216,6 +203,20 @@ canvas.addEventListener("pointerdown", (e) => {
     dragStart = { x: pt.x, y: pt.y };
     S.power = 0;
     updatePowerUI();
+  } else if (!S.ballInHand && Math.hypot(pt.x - cue.x, pt.y - cue.y) < BALL_R * 3.4) {
+    // 触屏默认：按在母球附近向后拉杆蓄力，松手即出杆（拉回母球可取消）
+    pointerMode = "pull";
+    pullIsTouch = true;
+    isDraggingPower = true;
+    dragStart = { x: pt.x, y: pt.y };
+    S.power = 0;
+    updatePowerUI();
+  } else {
+    // 触屏：拖动画布旋转瞄准
+    pointerMode = "touchaim";
+    isDraggingAim = true;
+    lastAimDragX = pt.x;
+    lastAimDragY = pt.y;
   }
 });
 
