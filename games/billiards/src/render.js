@@ -370,7 +370,8 @@ function drawCueStick(cue) {
 
   const rect = canvas.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
-  const scale = rect.width / WORLD_W;
+  const portrait = canvas.dataset.portrait === "1";
+  const scale = portrait ? rect.height / WORLD_W : rect.width / WORLD_W;
 
   const angle = S.state === "strike_anim" ? S.strikeAngle : S.aimAngle;
   let pullback = 24 + S.power * 135;
@@ -386,7 +387,12 @@ function drawCueStick(cue) {
   const cueThick = 20;
 
   cueCtx.save();
-  cueCtx.translate(rect.left + cue.x * scale, rect.top + cue.y * scale);
+  if (portrait) {
+    cueCtx.translate(rect.right - cue.y * scale, rect.top + cue.x * scale);
+    cueCtx.rotate(Math.PI / 2);
+  } else {
+    cueCtx.translate(rect.left + cue.x * scale, rect.top + cue.y * scale);
+  }
   cueCtx.scale(scale, scale);
   // Apply matching micro screen shake if active
   if (S.shakeMag > 0.1) {
@@ -483,18 +489,31 @@ function render() {
 // ============================================================
 // 13. RESPONSIVE CANVAS FIT (PC & MOBILE)
 // ============================================================
+const PORTRAIT_TABLE_MQ = "(max-width: 820px) and (orientation: portrait) and (pointer: coarse)";
+
 function fitCanvas() {
   const wrap = document.getElementById("tableWrap");
   const rect = wrap.getBoundingClientRect();
+  const portrait = window.matchMedia(PORTRAIT_TABLE_MQ).matches && rect.height > rect.width;
+  wrap.classList.toggle("portrait-table", portrait);
+  canvas.dataset.portrait = portrait ? "1" : "";
   const aspect = WORLD_W / WORLD_H;
-  let cw = rect.width;
-  let ch = cw / aspect;
-  if (ch > rect.height) {
-    ch = rect.height;
-    cw = ch * aspect;
+  let cw, ch;
+  if (portrait) {
+    ch = Math.min(rect.height, rect.width / (WORLD_H / WORLD_W));
+    cw = ch * (WORLD_H / WORLD_W);
+    canvas.style.width = Math.max(135, Math.floor(ch)) + "px";
+    canvas.style.height = Math.max(240, Math.floor(cw)) + "px";
+  } else {
+    cw = rect.width;
+    ch = cw / aspect;
+    if (ch > rect.height) {
+      ch = rect.height;
+      cw = ch * aspect;
+    }
+    canvas.style.width = Math.max(240, Math.floor(cw)) + "px";
+    canvas.style.height = Math.max(135, Math.floor(ch)) + "px";
   }
-  canvas.style.width = Math.max(240, Math.floor(cw)) + "px";
-  canvas.style.height = Math.max(135, Math.floor(ch)) + "px";
   fitCueOverlay();
   updatePowerUI();
 }

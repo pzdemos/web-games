@@ -105,6 +105,12 @@ export function setupRack() {
 
 export function screenToWorld(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
+  if (canvas.dataset.portrait === "1") {
+    return {
+      x: ((clientY - rect.top) / rect.height) * WORLD_W,
+      y: ((rect.right - clientX) / rect.width) * WORLD_H
+    };
+  }
   return {
     x: ((clientX - rect.left) / rect.width) * WORLD_W,
     y: ((clientY - rect.top) / rect.height) * WORLD_H
@@ -692,7 +698,7 @@ window.__rig = {
     mode: S.mode, state: S.state, turn: S.turn, groups: S.groups, ballInHand: S.ballInHand, gameOver: S.gameOver,
     felt: S.currentFelt, cue: S.currentCue,
     mySeat: NET.mySeat, room: NET.room, peerJoined: NET.peerJoined,
-    shotCount: S.shotCount, potted: S.balls.filter(b => b.potted).map(b => b.id),
+    shotCount: S.shotCount, power: S.power, potted: S.balls.filter(b => b.potted).map(b => b.id),
     balls: S.balls.map(b => ({ id: b.id, x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10, potted: b.potted }))
   }),
   aim: (a) => { S.aimAngle = a; },
@@ -736,6 +742,23 @@ initNet({
 });
 
 // 顶栏「在线对战」直达入口
+// 手机端工具折叠栏
+const hudEl = document.querySelector(".hud");
+const toolsToggle = document.getElementById("btnTools");
+function setToolsOpen(open) {
+  hudEl.classList.toggle("tools-open", open);
+  toolsToggle.setAttribute("aria-expanded", String(open));
+  toolsToggle.textContent = open ? "\u2715" : "\u2630";
+}
+toolsToggle.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setToolsOpen(!hudEl.classList.contains("tools-open"));
+});
+document.getElementById("toolbarBtns").addEventListener("click", () => setToolsOpen(false));
+document.addEventListener("pointerdown", (e) => {
+  if (hudEl.classList.contains("tools-open") && !hudEl.contains(e.target)) setToolsOpen(false);
+});
+
 document.getElementById("btnOnlineTop").addEventListener("click", () => {
   S.pendingMode = "online";
   syncModeSegUI();
