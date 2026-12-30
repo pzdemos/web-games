@@ -395,6 +395,7 @@ function stripRaw(raw){
   let s = String(raw).trim();
   if (/^urn:uuid:/i.test(s)) s = s.slice(9);
   if (s.startsWith('{') && s.endsWith('}')) s = s.slice(1, -1);
+  if (s.length > 1 && (s[0] === s[s.length - 1]) && '{\"\''.includes(s[0])) s = s.slice(1, -1).trim();
   return s;
 }
 
@@ -403,17 +404,17 @@ function parseUuid(raw){
   const m = s.match(/^([0-9a-fA-F]{8})-([0-9a-fA-F]{4})-([0-9a-fA-F]{4})-([0-9a-fA-F]{4})-([0-9a-fA-F]{12})$/)
          || s.match(/^([0-9a-fA-F]{32})$/);
   if (!m) return { valid: false };
-  const hex = (m[1] + (m[2] || '') + m[3] + m[4] + m[5]).toLowerCase();
+  const hex = (m[1] + (m[2] || '') + (m[3] || '') + (m[4] || '') + (m[5] || '')).toLowerCase();
   const u = BigInt('0x' + hex);
   const verNib = parseInt(hex[12], 16);
-  const varBits = parseInt(hex[16], 16) >> 3;
-  const variant = varBits < 2 ? 'ncs' : varBits === 2 ? 'rfc4122' : varBits === 3 ? 'microsoft' : 'future';
-  const version = varBits === 2 ? verNib : null;
+  const vNib = parseInt(hex[16], 16);
+  const variant = vNib < 8 ? 'ncs' : vNib < 12 ? 'rfc4122' : vNib < 14 ? 'microsoft' : 'future';
+  const version = variant === 'rfc4122' ? verNib : null;
   let timeMs = null, iso = null;
   if (version === 1){
     const tl = BigInt('0x' + hex.slice(0, 8));
     const tm = BigInt('0x' + hex.slice(8, 12));
-    const th = BigInt('0x' + hex.slice(12, 16)) & 0x0fn;
+    const th = BigInt('0x' + hex.slice(12, 16)) & 0x0fffn;
     const g100 = (th << 48n) | (tm << 32n) | tl;
     timeMs = g100 / 10000n - GREGORIAN_OFFSET_MS;
     iso = fmtIsoMs(timeMs);
@@ -450,8 +451,8 @@ function randomHex(nBytes){
 
 function genV4(){
   let h = randomHex(16);
-  const i12 = 12; // 版本 nibble 的高位字符索引
-  h = h.slice(0, i12) + ((parseInt(h[i12], 16) & 3) | 4).toString(16) + h.slice(i12 + 1);
+  const i12 = 12; // 版本 nibble：v4 四位恒 0100
+  h = h.slice(0, i12) + '4' + h.slice(i12 + 1);
   const i16 = 16; // 变体 nibble：高 2 位须 10 → nibble ∈ {8,9,a,b}
   const nib = parseInt(h[i16], 16);
   h = h.slice(0, i16) + ((nib & 3) | 8).toString(16) + h.slice(i16 + 1);
@@ -462,7 +463,7 @@ function genV7(nowMs){
   const ts = BigInt(nowMs) & ((1n << 48n) - 1n);
   const a = BigInt(parseInt(randomHex(2), 16)) & 0xfffn;
   const rnd = BigInt('0x' + randomHex(8));
-  const b = ((rnd & ((1n << 62n) - 1n)) | (1n << 62n));
+  const b = ((rnd & ((1n << 62n) - 1n)) | (1n << 63n));
   const hex = ts.toString(16).padStart(12, '0')
     + (a | 0x7000n).toString(16).padStart(4, '0')
     + b.toString(16).padStart(16, '0');
