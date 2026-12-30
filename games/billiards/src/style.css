@@ -53,6 +53,8 @@ html, body {
 
     /* Top HUD */
 .hud {
+  position: relative;   /* backdrop-filter 使 .hud 成为层叠上下文；抬高于 .stage 让溢出的工具抽屉可点 */
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
