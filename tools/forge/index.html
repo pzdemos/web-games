@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>铸币局 · 密码锻造台 — MONNAIE FORGE</title>
+<style>
+/* ========== 流派：1736 铸币局雕模车间 ==========
+   钢模灰蓝+币金+朱红戳记+纸签米白 / 夜=淬火暗炉深钢+币金亮 */
+:root{
+  --fs-1: 29px; --fs-2: 20px; --fs-3: 16px; --fs-4: 13.5px; --fs-5: 11.5px;
+  --serif: 'Noto Serif SC', Georgia, 'Songti SC', 'STSong', serif;
+  --mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+}
+[data-theme="day"]{
+  --steel:#3f4b57; --paper:#ece7d8; --card:#f3efe2; --ink:#26303a; --ink-soft:#6b7480;
+  --gold:#a8862c; --gold-dim:#c4a94f; --wax:#a83a2a; --verd:#3f7a6a;
+  --line:#a9a696; --line-hard:#4c5764; --chip:#e2dcc8;
+  --shadow:0 1px 0 rgba(38,48,58,.2), 0 10px 26px -18px rgba(38,48,58,.55);
+}
+[data-theme="night"]{
+  --steel:#1b2129; --paper:#262e38; --card:#2d3641; --ink:#d9c9a0; --ink-soft:#8b94a0;
+  --gold:#d4ae3f; --gold-dim:#9d8330; --wax:#d0654f; --verd:#5da191;
+  --line:#3d4752; --line-hard:#6c7683; --chip:#333d48;
+  --shadow:0 1px 0 rgba(0,0,0,.5), 0 12px 30px -18px rgba(0,0,0,.85);
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--serif); color:var(--ink); background:var(--steel);
+  font-size:var(--fs-4); line-height:1.7; transition:background .35s, color .35s;
+}
+[data-theme="day"] body{
+  background-image:radial-gradient(circle at 8px 8px, rgba(38,48,58,.06) 1px, transparent 1.6px);
+  background-size:22px 22px;
+}
+[data-theme="night"] body{
+  background-image:radial-gradient(ellipse at 50% -10%, rgba(212,174,63,.06), transparent 55%);
+}
+.wrap{max-width:1060px; margin:0 auto; padding:22px 20px 56px}
+
+header{
+  border:2px solid var(--line-hard); outline:1px solid var(--line); outline-offset:4px;
+  background:var(--paper); padding:16px 24px 14px; margin-bottom:24px;
+  display:flex; align-items:center; gap:18px; box-shadow:var(--shadow); position:relative;
+}
+.coin{width:84px; height:84px; flex:none}
+.coin svg{width:100%; height:100%; display:block}
+@keyframes coinin{0%{transform:rotate(-120deg) scale(.7); opacity:0}100%{transform:rotate(0) scale(1); opacity:1}}
+.coin.newstamp{animation:coinin .5s cubic-bezier(.2,.9,.3,1)}
+.ttl h1{font-size:var(--fs-1); font-weight:700; letter-spacing:.12em; line-height:1.15}
+.ttl .latin{font-family:var(--mono); font-size:var(--fs-5); letter-spacing:.4em; color:var(--gold); margin-top:6px; text-transform:uppercase}
+.ttl .sub{font-size:var(--fs-5); color:var(--ink-soft); margin-top:4px; letter-spacing:.16em}
+.headright{margin-left:auto; display:flex; flex-direction:column; gap:8px; align-items:flex-end}
+button{font-family:inherit; color:inherit; cursor:pointer; background:none; border:none}
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible{outline:2px solid var(--wax); outline-offset:2px}
+.ghostbtn{font-size:var(--fs-5); letter-spacing:.3em; padding:8px 14px 8px 17px; min-height:38px;
+  border:1px solid var(--line-hard); color:var(--ink); background:var(--paper); transition:background .18s}
+.ghostbtn:hover{background:var(--chip)}
+.ghostbtn:active{transform:translateY(1px)}
+
+.grid{display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:22px; align-items:start}
+.panel{border:1px solid var(--line-hard); background:var(--paper); box-shadow:var(--shadow); position:relative}
+.panel::after{content:''; position:absolute; inset:3px; border:1px solid var(--line); pointer-events:none}
+.phead{display:flex; align-items:baseline; gap:10px; padding:12px 20px 10px; border-bottom:1px solid var(--line-hard)}
+.phead h2{font-size:var(--fs-2); letter-spacing:.24em; font-weight:700}
+.phead .fr{font-family:var(--mono); font-size:10.5px; letter-spacing:.26em; color:var(--gold); margin-left:auto; text-transform:uppercase}
+.pbody{padding:16px 20px 20px}
+
+/* ---------- 拨杆与刻度 ---------- */
+.rowlab{font-size:var(--fs-5); letter-spacing:.34em; color:var(--ink-soft); margin:16px 0 8px}
+.rowlab:first-child{margin-top:0}
+.seg{display:flex; flex-wrap:wrap; gap:8px}
+.seg .opt{font-size:var(--fs-4); letter-spacing:.1em; padding:7px 14px; min-height:38px;
+  border:1px solid var(--line-hard); color:var(--ink); background:var(--card); font-family:var(--mono)}
+.seg .opt[aria-pressed="true"]{background:var(--gold); color:#fff; border-color:var(--gold)}
+[data-theme="night"] .seg .opt[aria-pressed="true"]{color:#1b2129}
+.seg .opt:hover:not([aria-pressed="true"]){background:var(--chip)}
+.dialrow{display:flex; align-items:center; gap:16px}
+.dial{flex:none; width:110px; height:110px}
+.dial svg{width:100%; height:100%}
+.dialrow .ctrl{flex:1; min-width:200px}
+input[type=range]{width:100%; -webkit-appearance:none; appearance:none; height:34px; background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:2px; background:var(--line-hard)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:22px; height:22px; margin-top:-10px;
+  background:var(--gold); border:2px solid var(--card); outline:1px solid var(--gold); border-radius:50%; cursor:ew-resize}
+input[type=range]::-moz-range-track{height:2px; background:var(--line-hard)}
+input[type=range]::-moz-range-thumb{width:18px; height:18px; background:var(--gold); border:2px solid var(--card);
+  outline:1px solid var(--gold); border-radius:50%; cursor:ew-resize}
+.ticks{display:flex; justify-content:space-between; font-family:var(--mono); font-size:10px; color:var(--ink-soft)}
+.dialval{font-family:var(--mono); font-size:var(--fs-1); font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2}
+.dialval small{font-size:var(--fs-5); color:var(--ink-soft); letter-spacing:.2em; display:block; font-weight:400}
+
+.castbtn{width:100%; margin-top:20px; min-height:50px;
+  border:2px solid var(--gold); background:var(--gold); color:#fff;
+  font-size:var(--fs-3); letter-spacing:.5em; text-indent:.5em; font-weight:700;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.3), var(--shadow); transition:filter .18s, transform .12s}
+.castbtn:hover{filter:brightness(1.08)}
+.castbtn:active{transform:translateY(1px)}
+[data-theme="night"] .castbtn{color:#1b2129}
+
+/* ---------- 出件 ---------- */
+.outmeta{display:flex; align-items:baseline; gap:12px; margin-bottom:8px}
+.outmeta .cnt{font-family:var(--mono); font-size:var(--fs-5); color:var(--ink-soft)}
+.outmeta .acts{margin-left:auto; display:flex; gap:6px; flex-wrap:wrap}
+.mini{font-size:var(--fs-5); letter-spacing:.16em; padding:5px 10px; min-height:32px;
+  border:1px solid var(--line-hard); background:var(--card)}
+.mini:hover{background:var(--chip)}
+.mini:active{transform:translateY(1px)}
+ul.ledger{list-style:none; max-height:300px; overflow:auto; border:1px solid var(--line); background:var(--card)}
+ul.ledger li{display:flex; align-items:center; gap:10px; padding:7px 12px;
+  border-bottom:1px solid var(--line); font-family:var(--mono); font-size:var(--fs-4);
+  word-break:break-all}
+ul.ledger li .copy{margin-left:auto; flex:none}
+ul.ledger li .copy.ok{color:var(--wax); border-color:var(--wax)}
+.empty{padding:24px 14px; text-align:center; color:var(--ink-soft); letter-spacing:.2em}
+
+/* ---------- 强度秤 ---------- */
+.scale{display:grid; grid-template-columns:auto 1fr; gap:16px; align-items:center}
+.seal{flex:none; width:104px; height:104px; display:flex; align-items:center; justify-content:center}
+.seal .disc{width:96px; height:96px; border:2.5px double currentColor; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; transform:rotate(-6deg);
+  font-size:var(--fs-2); letter-spacing:.2em; text-indent:.2em; font-weight:700}
+.scale .rows{display:flex; flex-direction:column; gap:6px}
+.frow{display:flex; gap:10px; font-size:var(--fs-4); align-items:baseline}
+.frow .k{flex:none; width:6.4em; font-size:var(--fs-5); letter-spacing:.22em; color:var(--ink-soft)}
+.frow .v{font-family:var(--mono); font-variant-numeric:tabular-nums; word-break:break-all}
+[data-g="极弱"] .disc, [data-g="弱"] .disc{color:var(--wax)}
+[data-g="中"] .disc{color:var(--gold)}
+[data-g="强"] .disc, [data-g="极强"] .disc{color:var(--verd)}
+
+/* ---------- 弹层 ---------- */
+.veil{position:fixed; inset:0; background:rgba(10,14,18,.6); display:none; align-items:center; justify-content:center; z-index:40; padding:20px}
+.veil.show{display:flex}
+.helpbox{max-width:540px; width:100%; background:var(--paper); border:2px solid var(--line-hard);
+  outline:1px solid var(--line); outline-offset:4px; padding:24px 28px; position:relative; max-height:82vh; overflow:auto}
+.helpbox h3{font-size:var(--fs-2); letter-spacing:.3em; margin-bottom:12px}
+.helpbox p{margin:9px 0}
+.helpbox .m{font-family:var(--mono); font-size:var(--fs-5); color:var(--gold)}
+.helpbox .close{position:absolute; top:10px; right:12px; font-size:18px; min-width:36px; min-height:36px; border:1px solid var(--line-hard)}
+
+.toast{position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(16px);
+  background:var(--ink); color:var(--paper); font-size:var(--fs-4); letter-spacing:.2em;
+  padding:10px 20px; opacity:0; pointer-events:none; transition:.22s; z-index:60}
+.toast.show{opacity:1; transform:translateX(-50%)}
+
+footer{margin-top:30px; text-align:center; font-size:var(--fs-5); color:var(--ink-soft); letter-spacing:.3em}
+footer .rule{display:inline-block; width:110px; height:1px; background:var(--line-hard); vertical-align:middle; margin:0 14px}
+
+@media (max-width:900px){ .grid{grid-template-columns:1fr} .headright{flex-direction:row} }
+@media (max-width:520px){
+  .wrap{padding:14px 12px 40px}
+  header{padding:12px 14px; gap:12px; flex-wrap:wrap}
+  .coin{width:58px; height:58px}
+  .ttl h1{font-size:23px}
+  .pbody{padding:14px 14px 16px}
+  .scale{grid-template-columns:1fr; justify-items:center}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none !important; transition:none !important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="coin" id="coin" aria-hidden="true">
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="47" fill="none" stroke="var(--gold)" stroke-width="2"/>
+      <circle cx="50" cy="50" r="42" fill="none" stroke="var(--gold)" stroke-width=".8" stroke-dasharray="2 3.4"/>
+      <text x="50" y="44" text-anchor="middle" font-size="16" font-weight="700" fill="var(--ink)" font-family="Georgia,serif">∀C</text>
+      <text x="50" y="60" text-anchor="middle" font-size="8" fill="var(--ink-soft)" font-family="Georgia,serif" letter-spacing="1.5">SIGILLUM</text>
+      <text x="50" y="72" text-anchor="middle" font-size="7.5" fill="var(--gold)" font-family="Georgia,serif" letter-spacing="1">· MDCCXXXVI ·</text>
+    </svg>
+  </div>
+  <div class="ttl">
+    <h1>铸币局 · 密码锻造台</h1>
+    <div class="latin">Monnaie Forge — Claves Ferales</div>
+    <div class="sub">1736 年制式雕模车间 · 随机字符铸钥 · 熵秤验金 · 密语合铅</div>
+  </div>
+  <div class="headright">
+    <button class="ghostbtn" id="btnHelp">规 程</button>
+    <button class="ghostbtn" id="btnTheme">淬 火</button>
+  </div>
+</header>
+
+<div class="grid">
+
+  <!-- 铸造台 -->
+  <section class="panel" aria-label="铸造台">
+    <div class="phead"><h2>铸 造 台</h2><span class="fr">Officina Frappatura</span></div>
+    <div class="pbody">
+      <div class="rowlab">钥 长</div>
+      <div class="dialrow">
+        <div class="dial" aria-hidden="true">
+          <svg viewBox="0 0 110 110">
+            <circle cx="55" cy="55" r="50" fill="none" stroke="var(--line-hard)" stroke-width="1.2"/>
+            <circle cx="55" cy="55" r="44" fill="none" stroke="var(--line)" stroke-width=".6" stroke-dasharray="1.5 3"/>
+            <g id="dialArc" stroke="var(--gold)" stroke-width="4" fill="none" stroke-linecap="butt"
+               transform="rotate(-90 55 55)"><circle cx="55" cy="55" r="50" stroke-dasharray="0 999"/></g>
+            <text id="dialTxt" x="55" y="61" text-anchor="middle" font-family="Georgia,serif"
+              font-size="20" font-weight="700" fill="var(--ink)">16</text>
+          </svg>
+        </div>
+        <div class="ctrl">
+          <input type="range" id="lenRange" min="8" max="64" step="1" value="16" aria-label="密码长度">
+          <div class="ticks"><span>8</span><span>16</span><span>24</span><span>32</span><span>48</span><span>64</span></div>
+          <div class="dialval" style="margin-top:6px"><span id="lenVal">16</span><small>位 · 刻度拨杆可游</small></div>
+        </div>
+      </div>
+
+      <div class="rowlab">金 属 坯（字符集）</div>
+      <div class="seg" id="segSet" role="group" aria-label="字符集">
+        <button class="opt" data-s="lower" aria-pressed="true">a–z</button>
+        <button class="opt" data-s="upper" aria-pressed="true">A–Z</button>
+        <button class="opt" data-s="digit" aria-pressed="true">0–9</button>
+        <button class="opt" data-s="sym" aria-pressed="false">!@#…</button>
+        <button class="opt" data-s="unambig" aria-pressed="false">去混淆<small style="opacity:.75"> 0O1lI</small></button>
+      </div>
+
+      <div class="rowlab">铸 量</div>
+      <div class="seg" id="segN" role="group" aria-label="批量">
+        <button class="opt" data-n="1" aria-pressed="false">1</button>
+        <button class="opt" data-n="5" aria-pressed="true">5</button>
+        <button class="opt" data-n="10" aria-pressed="false">10</button>
+        <button class="opt" data-n="20" aria-pressed="false">20</button>
+      </div>
+
+      <button class="castbtn" id="btnCast">开 铸</button>
+
+      <div class="outmeta" style="margin-top:18px">
+        <span class="cnt" id="outCnt"></span>
+        <div class="acts">
+          <button class="mini" id="btnCopyAll">誊 录 全 帖</button>
+          <button class="mini" id="btnDl">拓 本 下 载</button>
+        </div>
+      </div>
+      <ul class="ledger" id="outList" aria-live="polite"></ul>
+    </div>
+  </section>
+
+  <div style="display:flex; flex-direction:column; gap:22px; min-width:0">
+
+    <!-- 强度秤 -->
+    <section class="panel" aria-label="强度秤">
+      <div class="phead"><h2>强 度 秤</h2><span class="fr">Libra Entropiae</span></div>
+      <div class="pbody">
+        <div class="scale" data-g="强" id="scaleBox">
+          <div class="seal"><div class="disc" id="gradeDisc">强</div></div>
+          <div class="rows">
+            <div class="frow"><span class="k">含金量</span><span class="v" id="entBits"></span></div>
+            <div class="frow"><span class="k">组合总数</span><span class="v" id="comboVal"></span></div>
+            <div class="frow"><span class="k">穷举耗时</span><span class="v" id="crackVal"></span></div>
+            <div class="frow"><span class="k">假想敌</span><span class="v" style="font-family:var(--serif); letter-spacing:.1em">每秒一百亿次试解的离线群</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 密语合铅 -->
+    <section class="panel" aria-label="密语合铅">
+      <div class="phead"><h2>密 语 合 铅</h2><span class="fr">Verba Clavigera</span></div>
+      <div class="pbody">
+        <div class="rowlab">词 数</div>
+        <div class="seg" id="segWords" role="group" aria-label="词数">
+          <button class="opt" data-w="4" aria-pressed="false">4</button>
+          <button class="opt" data-w="5" aria-pressed="true">5</button>
+          <button class="opt" data-w="6" aria-pressed="false">6</button>
+          <button class="opt" data-w="8" aria-pressed="false">8</button>
+        </div>
+        <div class="rowlab">隔 符</div>
+        <div class="seg" id="segSep" role="group" aria-label="分隔符">
+          <button class="opt" data-sep="-" aria-pressed="true">短横 -</button>
+          <button class="opt" data-sep="." aria-pressed="false">圆点 .</button>
+          <button class="opt" data-sep=" " aria-pressed="false">空格</button>
+        </div>
+        <button class="castbtn" id="btnPass" style="margin-top:16px">合 铅 密 语</button>
+        <ul class="ledger" id="passList" style="margin-top:12px; max-height:180px"></ul>
+      </div>
+    </section>
+  </div>
+</div>
+
+<footer><span class="rule"></span>CLAVES FERALE — FORGÉ, NON DEVINÉ<span class="rule"></span></footer>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<div class="veil" id="veil" role="dialog" aria-modal="true">
+  <div class="helpbox" id="help">
+    <button class="close" id="btnHelpClose" aria-label="关闭">✕</button>
+    <h3>局 规</h3>
+    <p>铸钥取 <span class="m">crypto.getRandomValues</span>（密码学随机源），以「拒绝采样」消除模偏——每个字符在字符集内严格等概率，绝不偏铸。</p>
+    <p>强度秤按 <span class="m">len×log₂(字符集)</span> 计含金量（熵比特）；穷举耗时以每秒一百亿次离线试解为假想敌折算，仅作量级参考。</p>
+    <p>「去混淆」拨杆剔除 <span class="m">0O1lI|`'"</span> 等易误读字符，适合手抄与电话口述场景。</p>
+    <p>密语合铅用二百五十六枚「山川灵兽」双字词，掷骰取词（每词 8 比特，五词即 40 比特）——好记且扛在线撞库，不建议对抗离线穷举。</p>
+  </div>
+</div>
+
+<script>
+/* ==================== 纯函数区 ==================== */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t = (t ^ (t + Math.imul(t ^ (t >>> 7), t | 61))) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const LOWER = 'abcdefghijklmnopqrstuvwxyz';
+const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const DIGIT = '0123456789';
+const SYMBOL = '!@#$%^&*()-_=+[]{};:,.?/';
+const AMBIG = '0O1lI|`\'"';
+
+function buildAlpha(cfg){
+  const L = cfg.unambig ? [...LOWER].filter(c => !AMBIG.includes(c)).join('') : LOWER;
+  const U = cfg.unambig ? [...UPPER].filter(c => !AMBIG.includes(c)).join('') : UPPER;
+  const D = cfg.unambig ? [...DIGIT].filter(c => !AMBIG.includes(c)).join('') : DIGIT;
+  let s = '';
+  if (cfg.lower) s += L;
+  if (cfg.upper) s += U;
+  if (cfg.digit) s += D;
+  if (cfg.sym) s += SYMBOL;
+  return s;
+}
+
+function forge(n, alpha, rng){
+  const M = alpha.length;
+  const maxV = Math.floor(4294967296 / M) * M;
+  let out = '', guard = 0;
+  while (out.length < n){
+    const v = Math.floor(rng() * 4294967296);
+    guard += 1;
+    if (v < maxV) out += alpha[v % M];
+    if (guard > 100000) throw new Error('sampler guard');
+  }
+  return out;
+}
+
+function entropyBits(alphaLen, length){
+  return length * Math.log2(alphaLen);
+}
+
+function comboDecimal(alphaLen, length){
+  let c = 1n;
+  for (let i = 0; i < length; i++) c *= BigInt(alphaLen);
+  return c.toString();
+}
+
+function crackFmt(alphaLen, length){
+  const combo = alphaLen ** length;
+  const sec = Number(combo) / 1e10;
+  if (sec < 1) return '瞬间';
+  if (sec < 60) return sec.toFixed(0) + ' 秒';
+  if (sec < 3600) return (sec / 60).toFixed(0) + ' 分钟';
+  if (sec < 86400) return (sec / 3600).toFixed(0) + ' 小时';
+  if (sec < 31557600) return (sec / 86400).toFixed(0) + ' 天';
+  const years = sec / 31557600;
+  if (years < 1e6) return years.toFixed(1) + ' 年';
+  const e = Math.floor(Math.log10(years));
+  const m = years / Math.pow(10, e);
+  return m.toFixed(1) + '×10^' + e + ' 年';
+}
+
+function gradeOf(bits){
+  if (bits < 28) return '极弱';
+  if (bits < 36) return '弱';
+  if (bits < 60) return '中';
+  if (bits < 128) return '强';
+  return '极强';
+}
+
+const HEAD = ['苍', '山', '月', '风', '云', '星', '海', '雾', '霜', '雪', '江', '河', '火', '雷', '夜', '空'];
+const TAIL = ['龙', '虎', '鹰', '鲸', '燕', '鹤', '狼', '鹏', '雕', '蜂', '蝶', '鲤', '鸿', '麒', '鳌', '鹭'];
+const WORDS = [];
+for (const h of HEAD) for (const t of TAIL) WORDS.push(h + t);
+
+function passphrase(nWords, sep, rng){
+  const out = [];
+  for (let i = 0; i < nWords; i++){
+    const v = Math.floor(rng() * 4294967296);
+    out.push(WORDS[v >>> 24]);
+  }
+  return out.join(sep);
+}
+
+/* ==================== 纯函数区终 ==================== */
+
+const state = {
+  len: 16, n: 5,
+  cfg: { lower: true, upper: true, digit: true, sym: false, unambig: false },
+  words: 5, sep: '-',
+  out: [], pass: []
+};
+const $ = id => document.getElementById(id);
+
+/* ---------- 币徽齿缘 ---------- */
+(function coinRing(){
+  const svg = document.querySelector('.coin svg');
+  const NS = 'http://www.w3.org/2000/svg';
+  const g = document.createElementNS(NS, 'g');
+  for (let i = 0; i < 44; i++){
+    const a = i * (2 * Math.PI / 44);
+    const x1 = 50 + 47 * Math.cos(a), y1 = 50 + 47 * Math.sin(a);
+    const x2 = 50 + 44.2 * Math.cos(a), y2 = 50 + 44.2 * Math.sin(a);
+    const l = document.createElementNS(NS, 'line');
+    l.setAttribute('x1', x1.toFixed(1)); l.setAttribute('y1', y1.toFixed(1));
+    l.setAttribute('x2', x2.toFixed(1)); l.setAttribute('y2', y2.toFixed(1));
+    l.setAttribute('stroke', 'var(--gold)'); l.setAttribute('stroke-width', '.7');
+    g.appendChild(l);
+  }
+  svg.appendChild(g);
+})();
+
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- 拨杆 ---------- */
+$('lenRange').addEventListener('input', () => {
+  state.len = +$('lenRange').value;
+  $('lenVal').textContent = state.len;
+  updateScale();
+  const frac = (state.len - 8) / (64 - 8);
+  const C = 2 * Math.PI * 50;
+  document.querySelector('#dialArc circle').setAttribute('stroke-dasharray',
+    `${(C * frac).toFixed(1)} ${C.toFixed(1)}`);
+  $('dialTxt').textContent = state.len;
+});
+(function initDial(){ $('lenRange').dispatchEvent(new Event('input')); })();
+
+$('segSet').addEventListener('click', e => {
+  const b = e.target.closest('.opt');
+  if (!b) return;
+  const k = b.dataset.s;
+  const isMode = k === 'unambig';
+  if (isMode){
+    state.cfg.unambig = !state.cfg.unambig;
+    b.setAttribute('aria-pressed', state.cfg.unambig);
+  } else {
+    state.cfg[k] = !state.cfg[k];
+    b.setAttribute('aria-pressed', state.cfg[k]);
+  }
+  if (!state.cfg.lower && !state.cfg.upper && !state.cfg.digit && !state.cfg.sym){
+    state.cfg.lower = true;
+    document.querySelector('#segSet .opt[data-s=lower]').setAttribute('aria-pressed', 'true');
+  }
+  updateScale();
+});
+
+$('segN').addEventListener('click', e => {
+  const b = e.target.closest('.opt');
+  if (!b) return;
+  $('segN').querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', 'false'));
+  b.setAttribute('aria-pressed', 'true');
+  state.n = +b.dataset.n;
+});
+$('segWords').addEventListener('click', e => {
+  const b = e.target.closest('.opt');
+  if (!b) return;
+  $('segWords').querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', 'false'));
+  b.setAttribute('aria-pressed', 'true');
+  state.words = +b.dataset.w;
+});
+$('segSep').addEventListener('click', e => {
+  const b = e.target.closest('.opt');
+  if (!b) return;
+  $('segSep').querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', 'false'));
+  b.setAttribute('aria-pressed', 'true');
+  state.sep = b.dataset.sep === ' ' ? ' ' : b.dataset.sep;
+});
+
+/* ---------- 强度秤 ---------- */
+function supNum(s){
+  const map = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+  return s.replace(/[-0-9]/g, c => map[c]);
+}
+function sci(x, digits){
+  const e = Math.floor(Math.log10(Math.abs(x)));
+  const m = x / Math.pow(10, e);
+  return m.toFixed(digits) + '×10' + supNum(String(e));
+}
+function comboPretty(dec){
+  if (dec.length <= 12) return Number(dec).toLocaleString('zh-Hans-CN');
+  const e = dec.length - 1;
+  return dec[0] + '.' + dec.slice(1, 3) + '×10' + supNum(String(e));
+}
+function crackPretty(s){
+  // '1.2×10^15 年' → 渲染上标
+  return esc(s).replace(/\^(-?\d+)/, (_, n) => supNum(n));
+}
+function updateScale(){
+  const alpha = buildAlpha(state.cfg);
+  const M = alpha.length;
+  const bits = entropyBits(M, state.len);
+  const g = gradeOf(bits);
+  $('entBits').textContent = bits.toFixed(1) + ' bit';
+  $('comboVal').textContent = comboPretty(comboDecimal(M, state.len));
+  $('crackVal').innerHTML = crackPretty(crackFmt(M, state.len));
+  $('gradeDisc').textContent = g;
+  $('scaleBox').dataset.g = g;
+}
+updateScale();
+
+/* ---------- 铸造 ---------- */
+function renderOut(){
+  const ul = $('outList');
+  if (!state.out.length){
+    ul.innerHTML = '<li class="empty">金属坯已备——点「开铸」锻钥</li>';
+    $('outCnt').textContent = '';
+    return;
+  }
+  ul.innerHTML = state.out.map((pw, i) =>
+    `<li><span>${esc(pw)}</span><button class="mini copy" data-i="${i}" aria-label="复制第 ${i + 1} 枚">誊</button></li>`
+  ).join('');
+  $('outCnt').textContent = `计 ${state.out.length} 枚 · 熵 ${entropyBits(buildAlpha(state.cfg).length, state.len).toFixed(0)} bit`;
+}
+function renderPass(){
+  const ul = $('passList');
+  ul.innerHTML = state.pass.length
+    ? state.pass.map((p, i) =>
+      `<li><span>${esc(p)}</span><button class="mini copy" data-i="${i}" aria-label="复制第 ${i + 1} 条">誊</button></li>`).join('')
+    : '<li class="empty">铅字已备——点「合铅密语」</li>';
+}
+
+function copyText(s){
+  if (navigator.clipboard && navigator.clipboard.writeText)
+    return navigator.clipboard.writeText(s).then(() => true, () => fallbackCopy(s));
+  return Promise.resolve(fallbackCopy(s));
+}
+function fallbackCopy(s){
+  const ta = document.createElement('textarea');
+  ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  ta.remove();
+  return ok;
+}
+
+function randBytes(n){
+  const b = new Uint8Array(n);
+  crypto.getRandomValues(b);
+  return b;
+}
+
+$('btnCast').addEventListener('click', () => {
+  const alpha = buildAlpha(state.cfg);
+  if (!alpha.length){ toast('字符集为空——至少留一坯'); return; }
+  // crypto 拒绝采样（防模偏）
+  const M = alpha.length;
+  const maxV = Math.floor(4294967296 / M) * M;
+  const out = [];
+  let guard = 0;
+  while (out.length < state.n){
+    guard += 1;
+    if (guard > 100000){ toast('铸机卡壳——再试一次'); return; }
+    const b = randBytes(4);
+    const v = ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0;
+    if (v < maxV) out.push(alpha[v % M]);
+  }
+  state.out = out;
+  renderOut();
+  const coin = $('coin');
+  coin.classList.remove('newstamp');
+  void coin.offsetWidth;
+  coin.classList.add('newstamp');
+});
+
+$('btnPass').addEventListener('click', () => {
+  const out = [];
+  for (let i = 0; i < 5; i++){
+    const b = randBytes(4);
+    const v = ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0;
+    out.push(WORDS[v >>> 24]);
+  }
+  state.pass = out.map(w => [w, null]);
+  state.passRaw = out;
+  $('passList').innerHTML = state.pass.map((p, i) =>
+    `<li><span>${esc(out[i])}</span><button class="mini copy" data-i="${i}" aria-label="复制第 ${i + 1} 条">誊</button></li>`).join('');
+});
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('.copy');
+  if (!b) return;
+  const li = b.closest('li');
+  const text = li.querySelector('span').textContent;
+  copyText(text).then(ok => {
+    if (ok){
+      b.textContent = '讫';
+      b.classList.add('ok');
+      setTimeout(() => { b.textContent = '誊'; b.classList.remove('ok'); }, 1200);
+    }
+  });
+});
+
+$('btnCopyAll').addEventListener('click', () => {
+  if (!state.out.length){ toast('无帖可誊——先开铸'); return; }
+  copyText(state.out.join('\n')).then(ok => toast(ok ? `已誊 ${state.out.length} 枚` : '誊录未成'));
+});
+$('btnDl').addEventListener('click', () => {
+  if (!state.out.length){ toast('无拓本——先开铸'); return; }
+  const blob = new Blob([state.out.join('\n') + '\n'], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `forge-${Date.now()}.txt`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  toast('拓本已付下载');
+});
+
+/* ---------- 弹层与布光 ---------- */
+$('btnHelp').addEventListener('click', () => { $('veil').classList.add('show'); $('btnHelpClose').focus(); });
+$('btnHelpClose').addEventListener('click', () => $('veil').classList.remove('show'));
+$('veil').addEventListener('click', e => { if (e.target === $('veil')) $('veil').classList.remove('show'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('veil').classList.remove('show'); });
+$('btnTheme').addEventListener('click', () => {
+  const cur = document.documentElement.dataset.theme;
+  const next = cur === 'day' ? 'night' : 'day';
+  document.documentElement.dataset.theme = next;
+  $('btnTheme').textContent = next === 'day' ? '淬 火' : '白 日';
+});
+
+/* ---------- 初始化 ---------- */
+renderOut();
+renderPass();
+
+window.__rig = {
+  mulberry32, buildAlpha, forge, entropyBits, comboDecimal, crackFmt, gradeOf, passphrase,
+  state: () => state, WORDS, HEAD, TAIL, SYMBOL, AMBIG
+};
+</script>
+</body>
+</html>
