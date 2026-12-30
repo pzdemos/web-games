@@ -466,6 +466,7 @@ function buildBoard(){
       cell.addEventListener('click', onCell);
       gHits.appendChild(cell);
     }
+  mountDefs();
 }
 
 const px = c => pad + gap * c;
@@ -489,31 +490,18 @@ function stoneSVG(r, c, color, isLast){
 }
 
 function renderBoard(){
-  let g = '';
   const last = state.moves.length ? state.moves[state.moves.length - 1] : null;
-  for (const m of state.moves){
-    g += stoneSVG(m.r, m.c, m.p, m === last && !state.over);
-  }
-  if (state.hint){
-    g += `<circle class="hintmark" cx="${px(state.hint[1])}" cy="${py(state.hint[0])}" r="19"/>`;
-  }
-  if (state.winline){
-    const [r1, c1, r2, c2] = state.winline;
-    g += `<line class="winline" x1="${px(c1)}" y1="${py(r1)}" x2="${px(c2)}" y2="${py(r2)}"/>`;
-  }
-  $('gStones').innerHTML = '';
-  $('gMarks').innerHTML = g;
-  // 墨子层放 stones（marks 在其上层）
   let st = '';
   for (const m of state.moves) st += stoneSVG(m.r, m.c, m.p, m === last && !state.over);
-  $('gStones').innerHTML = st;
-  $('gMarks').innerHTML = (state.hint
+  let g = (state.hint
     ? `<circle class="hintmark" cx="${px(state.hint[1])}" cy="${py(state.hint[0])}" r="19"/>` : '')
     + (state.winline
     ? (() => {
         const [r1, c1, r2, c2] = state.winline;
         return `<line class="winline" x1="${px(c1)}" y1="${py(r1)}" x2="${px(c2)}" y2="${py(r2)}"/>`;
       })() : '');
+  $('gStones').innerHTML = st;
+  $('gMarks').innerHTML = g;
 }
 
 function refreshStatus(){
@@ -739,8 +727,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape'){ $('help').classList.remove('show'); }
 });
 
-/* ---------- 渐变与校准 ---------- */
-(function defs(){
+/* ---------- 渐变（buildBoard 每次重建后必须重挂） ---------- */
+function mountDefs(){
   const svg = boardEl;
   const ns = 'http://www.w3.org/2000/svg';
   const defs = document.createElementNS(ns, 'defs');
@@ -754,7 +742,7 @@ document.addEventListener('keydown', e => {
       <stop offset="100%" stop-color="#c9c1aa"/>
     </radialGradient>`;
   svg.prepend(defs);
-})();
+}
 
 window.__rig = {
   lineLen, pointScore, neighbors, winAt, hasOpenFour, threatCount, pickFor, autoplay,
