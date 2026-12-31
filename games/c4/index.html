@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>建构棋局 · 四子连珠 — КОНСТРУКЦИЯ</title>
+<style>
+/* ========== 流派：1924 构成主义海报 ==========
+   米白纸+强红+钢蓝+黑粗描边，对角几何张力 / 夜=深炭纸 红/蓝加亮 */
+:root{
+  --fs-1: 34px; --fs-2: 20px; --fs-3: 16px; --fs-4: 13.5px; --fs-5: 11.5px;
+  --sans: 'Inter', 'HarmonyOS Sans SC', 'PingFang SC', 'MiSans', 'Microsoft YaHei', sans-serif;
+  --mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+}
+[data-theme="day"]{
+  --paper:#e8e2d4; --card:#efe9db; --ink:#1c1c1c; --ink-soft:#6d6a63;
+  --red:#c8371e; --blue:#2f527a; --accent:#c8371e;
+  --line:#b8b2a4; --line-hard:#1c1c1c; --hole:#d6cfbe;
+  --shadow:6px 6px 0 rgba(28,28,28,.85);
+  --shadow-sm:4px 4px 0 rgba(28,28,28,.85);
+}
+[data-theme="night"]{
+  --paper:#211f1c; --card:#292621; --ink:#e6e0d0; --ink-soft:#8a867c;
+  --red:#e04a2a; --blue:#4a7ba8; --accent:#e04a2a;
+  --line:#3d3a34; --line-hard:#e6e0d0; --hole:#332f29;
+  --shadow:6px 6px 0 rgba(0,0,0,.9);
+  --shadow-sm:4px 4px 0 rgba(0,0,0,.9);
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--sans); color:var(--ink); background:var(--paper); font-size:var(--fs-4);
+  line-height:1.7; transition:background .3s, color .3s}
+[data-theme="day"] body{
+  background-image:
+    linear-gradient(115deg, transparent 42%, rgba(200,55,30,.05) 42%, rgba(200,55,30,.05) 58%, transparent 58%),
+    radial-gradient(circle at 90% 8%, rgba(47,82,122,.07) 0 140px, transparent 140px);
+}
+[data-theme="night"] body{
+  background-image:radial-gradient(ellipse at 50% -10%, rgba(224,74,42,.06), transparent 55%);
+}
+.wrap{max-width:1080px; margin:0 auto; padding:24px 20px 56px}
+
+header{display:flex; align-items:flex-start; gap:18px; margin-bottom:26px; position:relative}
+.ttl h1{font-size:var(--fs-1); font-weight:900; letter-spacing:.06em; line-height:1.02;
+  text-transform:uppercase}
+.ttl h1 .slice{display:inline-block}
+.ttl h1 .sl2{color:var(--red)}
+.ttl .ru{font-family:var(--mono); font-size:var(--fs-5); letter-spacing:.5em; color:var(--blue);
+  margin-top:8px; text-transform:uppercase}
+[data-theme="night"] .ttl .ru{color:var(--red)}
+.ttl .sub{font-size:var(--fs-5); color:var(--ink-soft); margin-top:6px; letter-spacing:.12em}
+.headright{margin-left:auto; display:flex; flex-direction:column; gap:8px; align-items:flex-end}
+button{font-family:inherit; color:inherit; cursor:pointer; background:none; border:none}
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible{outline:3px solid var(--red); outline-offset:2px}
+.ghostbtn{font-size:var(--fs-5); font-weight:700; letter-spacing:.3em; padding:9px 14px 9px 17px;
+  min-height:40px; border:2px solid var(--line-hard); color:var(--ink); background:var(--card);
+  box-shadow:var(--shadow-sm); transition:transform .12s, box-shadow .12s}
+.ghostbtn:hover{transform:translate(-1px,-1px); box-shadow:5px 5px 0 var(--line-hard)}
+.ghostbtn:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--line-hard)}
+
+.grid{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,300px); gap:30px; align-items:start}
+
+/* ---------- 棋盘：构成主义工地 ---------- */
+.boardwrap{position:relative; width:min(500px, 100%)}
+.boardframe{position:relative; border:3px solid var(--line-hard); background:var(--card);
+  box-shadow:var(--shadow); padding:14px}
+.boardframe::before{content:''; position:absolute; top:-14px; right:-14px; width:44px; height:44px;
+  background:var(--red); border:3px solid var(--line-hard); z-index:1;
+  clip-path:polygon(0 0, 100% 0, 100% 100%)}
+.boardframe::after{content:''; position:absolute; bottom:-14px; left:-14px; width:44px; height:44px;
+  background:var(--blue); border:3px solid var(--line-hard); z-index:1;
+  clip-path:polygon(0 0, 100% 100%, 0 100%)}
+.board{display:grid; grid-template-columns:repeat(7, 1fr); gap:5px; touch-action:manipulation;
+  position:relative; z-index:2}
+.colhead{display:grid; grid-template-columns:repeat(7, 1fr); gap:5px; margin-bottom:8px; position:relative; z-index:2}
+.colhead .ch{height:30px; border:2px solid transparent; display:flex; align-items:center;
+  justify-content:center; cursor:pointer; font-family:var(--mono); font-size:var(--fs-5);
+  font-weight:700; color:var(--ink-soft); transition:.14s; letter-spacing:.05em}
+.colhead .ch:hover{border-color:var(--line-hard); background:var(--paper)}
+.colhead .ch .ghost{width:18px; height:18px; border-radius:50%; opacity:.35; border:2px solid transparent}
+.colhead .ch.turn .ghost{background:var(--ghostc, var(--red)); opacity:0}
+.colhead .ch.turn:hover .ghost, .colhead .ch.turn:focus-visible .ghost{opacity:.5}
+.colhead .ch.full{cursor:not-allowed; opacity:.3}
+.colhead .ch .glyph{font-size:12px}
+.cell{position:relative; aspect-ratio:1; background:var(--hole); border:2px solid var(--line-hard);
+  border-radius:0; overflow:visible; display:flex; align-items:center; justify-content:center}
+.cell .disc{position:absolute; inset:8%; border-radius:50%; border:2.5px solid var(--line-hard)}
+.disc.r{background:var(--red)}
+.disc.b{background:var(--blue)}
+.disc.drop{animation:drop .38s cubic-bezier(.3,.7,.4,1.2)}
+@keyframes drop{0%{transform:translateY(-560%); opacity:.5}72%{transform:translateY(0)}
+  84%{transform:translateY(-14%)}100%{transform:translateY(0)}}
+.disc.pop{animation:pop .3s cubic-bezier(.2,.9,.3,1)}
+@keyframes pop{0%{transform:scale(.4)}100%{transform:scale(1)}}
+.cell.win .disc{animation:winpulse 1s infinite; z-index:3}
+@keyframes winpulse{0%,100%{box-shadow:0 0 0 3px var(--paper), 0 0 0 6px var(--ink)}
+  50%{box-shadow:0 0 0 3px var(--paper), 0 0 0 9px var(--red)}}
+.board .stripe{position:absolute; pointer-events:none; z-index:0;
+  border-top:3px solid var(--line-hard)}
+
+/* ---------- 侧栏 ---------- */
+.side{display:flex; flex-direction:column; gap:22px; min-width:0}
+.panel{border:3px solid var(--line-hard); background:var(--card); box-shadow:var(--shadow)}
+.phead{padding:12px 18px 10px; border-bottom:3px solid var(--line-hard); display:flex; align-items:baseline; gap:10px}
+.phead h2{font-size:var(--fs-2); font-weight:900; letter-spacing:.2em}
+.phead .n{font-family:var(--mono); font-size:var(--fs-5); font-weight:700; color:var(--red); margin-left:auto}
+.pbody{padding:16px 18px 18px}
+.seg{display:flex; flex-wrap:wrap; gap:8px}
+.seg .opt{font-size:var(--fs-4); font-weight:700; letter-spacing:.08em; padding:8px 13px;
+  min-height:40px; border:2px solid var(--line-hard); background:var(--paper); color:var(--ink);
+  transition:background .14s, color .14s}
+.seg .opt[aria-pressed="true"]{background:var(--ink); color:var(--paper); box-shadow:inset 3px 3px 0 rgba(0,0,0,.35)}
+.seg .opt[data-side="r"][aria-pressed="true"]{background:var(--red); color:#fff}
+.seg .opt[data-side="b"][aria-pressed="true"]{background:var(--blue); color:#fff}
+.seg .opt:hover:not([aria-pressed="true"]){background:var(--hole)}
+.lab{font-size:var(--fs-5); font-weight:700; letter-spacing:.34em; color:var(--ink-soft);
+  margin:16px 0 8px}
+.lab:first-child{margin-top:0}
+.statrow{display:flex; align-items:center; gap:10px; min-height:42px; flex-wrap:wrap}
+.turnchip{display:inline-flex; align-items:center; gap:9px; padding:7px 14px;
+  border:2px solid var(--line-hard); background:var(--paper); font-weight:700; font-size:var(--fs-4)}
+.turnchip .pip{width:16px; height:16px; border-radius:50%; border:2px solid var(--line-hard)}
+.turnchip .pip.r{background:var(--red)}
+.turnchip .pip.b{background:var(--blue)}
+.think{font-size:var(--fs-5); font-weight:700; color:var(--red); letter-spacing:.2em}
+.counts{margin-left:auto; display:flex; gap:12px; font-family:var(--mono); font-size:var(--fs-5);
+  font-weight:700; color:var(--ink-soft); font-variant-numeric:tabular-nums}
+.btnrow{display:flex; gap:10px; margin-top:16px}
+.actbtn{flex:1; min-height:46px; border:2px solid var(--line-hard); background:var(--paper);
+  font-weight:700; font-size:var(--fs-4); letter-spacing:.24em; text-indent:.24em;
+  box-shadow:var(--shadow-sm); transition:transform .12s, box-shadow .12s}
+.actbtn:hover{transform:translate(-1px,-1px); box-shadow:5px 5px 0 var(--line-hard)}
+.actbtn:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--line-hard)}
+.actbtn:disabled{opacity:.4; cursor:not-allowed; transform:none; box-shadow:var(--shadow-sm)}
+ul.scat{list-style:none; max-height:200px; overflow:auto; border:2px solid var(--line-hard);
+  background:var(--paper); font-family:var(--mono); font-size:var(--fs-5); font-weight:700}
+ul.scat li{padding:4px 12px; border-bottom:1px solid var(--line); display:flex; gap:10px;
+  font-variant-numeric:tabular-nums}
+ul.scat li .n{color:var(--ink-soft); width:2.2em}
+ul.scat li .who{width:1.8em}
+ul.scat li .who.r{color:var(--red)}
+ul.scat li .who.b{color:var(--blue)}
+
+/* ---------- 终局海报 ---------- */
+.veil{position:fixed; inset:0; background:rgba(20,18,16,.7); display:none;
+  align-items:center; justify-content:center; z-index:40; padding:20px}
+.veil.show{display:flex}
+.poster{max-width:500px; width:100%; background:var(--paper); border:4px solid var(--line-hard);
+  box-shadow:10px 10px 0 rgba(0,0,0,.6); padding:30px 30px 24px; position:relative;
+  max-height:86vh; overflow:auto; animation:slam .32s cubic-bezier(.2,.9,.3,1)}
+@keyframes slam{0%{transform:scale(1.25) rotate(-3deg); opacity:0}100%{transform:scale(1) rotate(0); opacity:1}}
+.poster::before{content:''; position:absolute; top:14px; left:14px; right:14px; height:8px;
+  background:repeating-linear-gradient(-45deg, var(--red) 0 14px, var(--ink) 14px 18px)}
+.poster h3{font-size:30px; font-weight:900; letter-spacing:.1em; margin:26px 0 6px;
+  text-transform:uppercase; line-height:1.05}
+.poster h3 .hr{color:var(--red)}
+.poster h3 .hb{color:var(--blue)}
+.poster .verdict{font-size:var(--fs-4); font-weight:700; margin:8px 0 4px; letter-spacing:.1em}
+.poster .meta{text-align:left; font-size:var(--fs-5); color:var(--ink-soft); margin-bottom:14px;
+  font-family:var(--mono)}
+.poster ul{list-style:none; max-height:200px; overflow:auto; border:3px solid var(--line-hard);
+  font-family:var(--mono); font-size:var(--fs-5); font-weight:700}
+.poster ul li{padding:4px 12px; border-bottom:1px solid var(--line); display:flex; gap:10px}
+.poster .btnrow{justify-content:center; margin-top:18px}
+.poster .actbtn{flex:none; min-width:150px}
+.helpbox p{margin:9px 0}
+.helpbox .m{font-family:var(--mono); font-weight:700; color:var(--red)}
+.helpbox .close{position:absolute; top:12px; right:14px; font-size:18px; min-width:38px; min-height:38px;
+  border:2px solid var(--line-hard); background:var(--card); font-weight:900}
+
+.toast{position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(16px);
+  background:var(--ink); color:var(--paper); font-size:var(--fs-4); font-weight:700;
+  letter-spacing:.2em; padding:10px 20px; opacity:0; pointer-events:none; transition:.22s; z-index:60}
+.toast.show{opacity:1; transform:translateX(-50%)}
+
+footer{margin-top:30px; text-align:center; font-size:var(--fs-5); font-weight:700;
+  color:var(--ink-soft); letter-spacing:.34em}
+footer .rule{display:inline-block; width:80px; height:4px; background:var(--red);
+  vertical-align:middle; margin:0 14px}
+
+@media (max-width:880px){
+  .grid{grid-template-columns:minmax(0, 1fr)}
+  .side{max-width:520px; margin:0 auto; width:100%}
+  .boardwrap{max-width:520px; margin:0 auto; width:100%}
+}
+@media (min-width:881px){
+  .boardwrap{justify-self:center}
+}
+@media (max-width:520px){
+  .wrap{padding:16px 12px 44px}
+  header{gap:12px; flex-wrap:wrap}
+  .ttl h1{font-size:26px}
+  .boardframe{padding:9px}
+  .board{gap:3px}
+  .colhead{gap:3px}
+  .colhead .ch{height:26px}
+  .cell{border-width:1.5px}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none !important; transition:none !important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="ttl">
+    <h1><span class="slice">建构</span><span class="slice sl2">棋局</span><span class="slice">·四子连珠</span></h1>
+    <div class="ru">Конструкция — Четыре в ряд</div>
+    <div class="sub">1924 构成主义工地 · 七列六层 · 重力落桩 · 红蓝争夺一条直线</div>
+  </div>
+  <div class="headright">
+    <button class="ghostbtn" id="btnHelp">规 程</button>
+    <button class="ghostbtn" id="btnTheme">夜 版</button>
+  </div>
+</header>
+
+<div class="grid">
+  <div class="boardwrap">
+    <div class="boardframe">
+      <div class="colhead" id="colhead" aria-hidden="true"></div>
+      <div class="board" id="board" role="grid" aria-label="四子棋棋盘"></div>
+    </div>
+  </div>
+
+  <div class="side">
+    <section class="panel">
+      <div class="phead"><h2>工 地</h2><span class="n">СМЕНА №1</span></div>
+      <div class="pbody">
+        <div class="lab">先 行 阵 营</div>
+        <div class="seg" id="segSide" role="group" aria-label="执子">
+          <button class="opt" data-side="r" aria-pressed="true">执红先行</button>
+          <button class="opt" data-side="b" aria-pressed="false">执蓝后行</button>
+        </div>
+        <div class="lab">对 手 工 龄</div>
+        <div class="seg" id="segLvl" role="group" aria-label="AI 档位">
+          <button class="opt" data-l="l1" aria-pressed="false">学徒 · 浅</button>
+          <button class="opt" data-l="l2" aria-pressed="true">工长 · 中</button>
+          <button class="opt" data-l="l3" aria-pressed="false">总师 · 深</button>
+        </div>
+        <div class="lab">战 况</div>
+        <div class="statrow">
+          <span class="turnchip"><span class="pip r" id="turnPip"></span><span id="turnTxt">红方落桩</span></span>
+          <span class="think" id="think" style="display:none">总师图算中…</span>
+          <span class="counts"><span>手数 <b id="moveN">0</b></span></span>
+        </div>
+        <div class="btnrow">
+          <button class="actbtn" id="btnUndo">悔 棋</button>
+          <button class="actbtn" id="btnNew">新 局</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="phead"><h2>施 工 日 志</h2><span class="n">ЖУРНАЛ</span></div>
+      <div class="pbody" style="padding-top:12px">
+        <ul class="scat" id="scat"></ul>
+      </div>
+    </section>
+  </div>
+</div>
+
+<footer><span class="rule"></span>ЧЕТЫРЕ В РЯД — ПОСТРОЙ ИЛИ ПОБЕДИ<span class="rule"></span></footer>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<div class="veil" id="veilEnd" role="dialog" aria-modal="true">
+  <div class="poster">
+    <button class="close" id="btnCloseEnd" aria-label="关闭">✕</button>
+    <h3 id="endTitle">梁 上 名 姓</h3>
+    <div class="verdict" id="endVerdict"></div>
+    <div class="meta" id="endMeta"></div>
+    <ul id="endScat"></ul>
+    <div class="btnrow">
+      <button class="actbtn" id="btnReview">收图复盘</button>
+      <button class="actbtn" id="btnAgain">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<div class="veil" id="veilHelp" role="dialog" aria-modal="true">
+  <div class="poster helpbox">
+    <button class="close" id="btnHelpClose" aria-label="关闭">✕</button>
+    <h3 style="font-size:22px">施 工 规 程</h3>
+    <p>七列六层的竖井工地。双方轮流选列投桩，桩件受重力坠到该列最低空层；先把自己的四枚连成横、竖或斜一线者中标。</p>
+    <p>满列不可再投；四十二枚投满而无人连珠，即为烂尾平局。</p>
+    <p>棋谱记列字母：<span class="m">d-b-e-c</span>，逐手按落桩次序登记于施工日志。</p>
+    <p>总师档（深）会提前数手为你算好反斜杠与双威胁——轻敌者梁塌。</p>
+  </div>
+</div>
+
+<script>
+/* ==================== 纯函数区 ==================== */
+const W = 7, H = 6;
+const ORDER = [3, 2, 4, 1, 5, 0, 6];
+
+function initState(){
+  return { bd: Array.from({length: H}, () => Array(W).fill(null)), turn: 'r' };
+}
+function landRow(bd, c){
+  for (let r = H - 1; r >= 0; r--) if (bd[r][c] === null) return r;
+  return null;
+}
+function legalCols(bd){
+  return ORDER.filter(c => landRow(bd, c) !== null);
+}
+function applyMove(state, col){
+  const bd = state.bd.map(row => row.slice());
+  const r = landRow(bd, col);
+  if (r === null) throw new Error('full');
+  bd[r][col] = state.turn;
+  return { bd, turn: state.turn === 'r' ? 'b' : 'r' };
+}
+function winCells(bd, r, c){
+  const p = bd[r][c];
+  if (p === null) return null;
+  const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  for (const [dr, dc] of dirs){
+    const cells = [[r, c]];
+    for (const s of [1, -1]){
+      let rr = r + dr * s, cc = c + dc * s;
+      while (rr >= 0 && rr < H && cc >= 0 && cc < W && bd[rr][cc] === p){
+        cells.push([rr, cc]);
+        rr += dr * s; cc += dc * s;
+      }
+    }
+    if (cells.length >= 4) return cells;
+  }
+  return null;
+}
+function findWin(bd){
+  for (let r = 0; r < H; r++)
+    for (let c = 0; c < W; c++){
+      if (bd[r][c] === null) continue;
+      const w = winCells(bd, r, c);
+      if (w) return [bd[r][c], w];
+    }
+  return [null, null];
+}
+function isFull(bd){
+  return bd[0].every(x => x !== null);
+}
+function evalBoard(bd){
+  let s = 0;
+  for (let r = 0; r < H; r++){
+    if (bd[r][3] === 'r') s += 5;
+    else if (bd[r][3] === 'b') s -= 5;
+  }
+  function scan(cells){
+    for (let i = 0; i + 4 <= cells.length; i++){
+      let rc = 0, bc = 0;
+      for (let j = i; j < i + 4; j++){
+        const [r, c] = cells[j];
+        if (bd[r][c] === 'r') rc++;
+        else if (bd[r][c] === 'b') bc++;
+      }
+      if (rc && bc) continue;
+      if (rc === 4) s += 100000;
+      else if (rc === 3) s += 60;
+      else if (rc === 2) s += 12;
+      if (bc === 4) s -= 100000;
+      else if (bc === 3) s -= 60;
+      else if (bc === 2) s -= 12;
+    }
+  }
+  for (let r = 0; r < H; r++)
+    scan(Array.from({length: W}, (_, c) => [r, c]));
+  for (let c = 0; c < W; c++)
+    scan(Array.from({length: H}, (_, r) => [r, c]));
+  for (let sr = 0; sr + 4 <= H; sr++)
+    for (let sc = 0; sc + 4 <= W; sc++)
+      scan([[sr, sc], [sr + 1, sc + 1], [sr + 2, sc + 2], [sr + 3, sc + 3]]);
+  for (let sr = 3; sr < H; sr++)
+    for (let sc = 0; sc + 4 <= W; sc++)
+      scan([[sr, sc], [sr - 1, sc + 1], [sr - 2, sc + 2], [sr - 3, sc + 3]]);
+  return s;
+}
+const MATE = 1000000;
+function minimax(state, depth, alpha, beta, ply){
+  const bd = state.bd;
+  const [p] = findWin(bd);
+  if (p === 'r') return [MATE - ply, null];
+  if (p === 'b') return [-MATE + ply, null];
+  const cols = legalCols(bd);
+  if (!cols.length) return [0, null];
+  if (depth === 0) return [evalBoard(bd), null];
+  const red = state.turn === 'r';
+  let best = red ? -MATE - 1 : MATE + 1, bestC = null;
+  for (const c of cols){
+    const [sc] = minimax(applyMove(state, c), depth - 1, alpha, beta, ply + 1);
+    if (red){
+      if (sc > best){ best = sc; bestC = c; }
+      if (best > alpha) alpha = best;
+    } else {
+      if (sc < best){ best = sc; bestC = c; }
+      if (best < beta) beta = best;
+    }
+    if (beta <= alpha) break;
+  }
+  return [best, bestC];
+}
+const LEVELS = { l1: 2, l2: 4, l3: 6 };
+function chooseMove(state, level){
+  return minimax(state, LEVELS[level], -MATE - 1, MATE + 1, 0)[1];
+}
+function pgnOf(col){ return 'abcdefg'[col]; }
+/* ==================== 纯函数区终 ==================== */
+
+const $ = id => document.getElementById(id);
+const state = {
+  game: initState(),
+  playerSide: 'r', level: 'l2',
+  history: [], pgns: [],
+  lastCol: null, winCells: [], winner: null,
+  over: false, thinking: false,
+  dropAnim: null
+};
+const aiSide = () => state.playerSide === 'r' ? 'b' : 'r';
+
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function renderColHead(){
+  const g = state.game;
+  const legal = state.over ? [] : legalCols(g.bd);
+  const head = $('colhead');
+  head.innerHTML = '';
+  for (let c = 0; c < W; c++){
+    const ch = document.createElement('button');
+    ch.className = 'ch' + (legal.includes(c) ? '' : ' full');
+    ch.dataset.c = c;
+    const full = landRow(g.bd, c) === null;
+    if (!state.over && !state.thinking && legal.includes(c)){
+      ch.classList.add('turn');
+      ch.style.setProperty('--ghostc', `var(${g.turn === 'r' ? '--red' : '--blue'})`);
+      ch.setAttribute('aria-label', `落桩第 ${'abcdefg'[c]} 列`);
+      const gh = document.createElement('span');
+      gh.className = 'ghost';
+      ch.appendChild(gh);
+    } else {
+      const gl = document.createElement('span');
+      gl.className = 'glyph';
+      gl.textContent = 'abcdefg'[c];
+      ch.appendChild(gl);
+      if (full) ch.setAttribute('aria-label', `${'abcdefg'[c]} 列已满`);
+    }
+    ch.addEventListener('click', () => onCol(c));
+    head.appendChild(ch);
+  }
+}
+
+function renderBoard(){
+  const g = state.game;
+  const board = $('board');
+  board.innerHTML = '';
+  for (let r = 0; r < H; r++)
+    for (let c = 0; c < W; c++){
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.r = r; cell.dataset.c = c;
+      const p = g.bd[r][c];
+      if (p){
+        const d = document.createElement('div');
+        d.className = 'disc ' + p;
+        if (state.dropAnim && state.dropAnim.r === r && state.dropAnim.c === c){
+          d.classList.add(state.dropAnim.how === 'drop' ? 'drop' : 'pop');
+        }
+        if (state.winCells.some(w => w[0] === r && w[1] === c)) cell.classList.add('win');
+        cell.appendChild(d);
+      }
+      board.appendChild(cell);
+    }
+  renderColHead();
+  $('turnPip').className = 'pip ' + g.turn;
+  $('turnTxt').textContent = state.over ? '工地交付'
+    : (g.turn === state.playerSide
+      ? (state.playerSide === 'r' ? '红方落桩（你）' : '蓝方落桩（你）')
+      : (aiSide() === 'r' ? '红方落桩（总师）' : '蓝方落桩（总师）'));
+  $('moveN').textContent = state.pgns.length;
+  $('btnUndo').disabled = state.thinking || !state.history.length;
+}
+
+function renderScat(){
+  const ul = $('scat');
+  ul.innerHTML = state.pgns.map((m, i) =>
+    `<li><span class="n">${i + 1}.</span><span class="who ${m.who}">${m.who === 'r' ? '红' : '蓝'}</span><span>${esc(m.s)}</span></li>`).join('')
+    || '<li><span class="n">—</span><span>尚未落桩</span></li>';
+  ul.scrollTop = ul.scrollHeight;
+}
+
+function onCol(c){
+  if (state.over || state.thinking) return;
+  const g = state.game;
+  if (g.turn !== state.playerSide) return;
+  const r = landRow(g.bd, c);
+  if (r === null){ toast('此列已满——换一列投桩'); return; }
+  commit(c, r);
+}
+
+function commit(col, r){
+  state.history.push({ game: state.game, pgns: state.pgns.length, lastCol: state.lastCol });
+  state.pgns.push({ who: state.game.turn, s: pgnOf(col) });
+  state.game = applyMove(state.game, col);
+  state.lastCol = col;
+  state.dropAnim = { r, c: col, how: 'drop' };
+  afterMove();
+}
+
+function afterMove(){
+  const [p, cells] = findWin(state.game.bd);
+  if (p){
+    state.over = true;
+    state.winner = p;
+    state.winCells = cells;
+    renderBoard(); renderScat();
+    setTimeout(() => endGame(p), 700);
+    return;
+  }
+  if (isFull(state.game.bd)){
+    state.over = true;
+    renderBoard(); renderScat();
+    setTimeout(() => endGame(null), 500);
+    return;
+  }
+  renderBoard(); renderScat();
+  setTimeout(() => {
+    state.dropAnim = null;
+    if (!state.over) renderBoard();
+    if (state.game.turn === aiSide() && !state.over) scheduleAI();
+  }, 380);
+}
+
+function scheduleAI(){
+  if (state.over || state.thinking) return;
+  state.thinking = true;
+  $('think').style.display = '';
+  renderColHead();
+  setTimeout(() => {
+    if (state.over || state.game.turn !== aiSide()){
+      state.thinking = false;
+      $('think').style.display = 'none';
+      return;
+    }
+    const col = chooseMove(state.game, state.level);
+    state.thinking = false;
+    $('think').style.display = 'none';
+    if (col === null){ renderBoard(); return; }
+    const r = landRow(state.game.bd, col);
+    state.history.push({ game: state.game, pgns: state.pgns.length, lastCol: state.lastCol });
+    state.pgns.push({ who: state.game.turn, s: pgnOf(col) });
+    state.game = applyMove(state.game, col);
+    state.lastCol = col;
+    state.dropAnim = { r, c: col, how: 'pop' };
+    const [p, cells] = findWin(state.game.bd);
+    if (p){
+      state.over = true; state.winner = p; state.winCells = cells;
+      renderBoard(); renderScat();
+      setTimeout(() => endGame(p), 700);
+      return;
+    }
+    if (isFull(state.game.bd)){
+      state.over = true;
+      renderBoard(); renderScat();
+      setTimeout(() => endGame(null), 500);
+      return;
+    }
+    renderBoard(); renderScat();
+    setTimeout(() => { state.dropAnim = null; if (!state.over) renderBoard(); }, 380);
+  }, 320);
+}
+
+function endGame(winner){
+  state.over = true;
+  state.thinking = false;
+  $('think').style.display = 'none';
+  renderBoard();
+  const draw = winner === null;
+  const playerWon = !draw && winner === state.playerSide;
+  $('endTitle').innerHTML = draw
+    ? '烂 尾 平 局'
+    : (winner === 'r' ? '<span class="hr">红 军</span> 中 标' : '<span class="hb">蓝 军</span> 中 标');
+  $('endVerdict').textContent = draw
+    ? '四十二枚投满无人连珠——梁未成，账先结'
+    : (playerWon ? '四子连珠压桩成功——工地记你名下' : '总师先连四珠——这场梁他抢先合龙');
+  $('endMeta').textContent = `计 ${state.pgns.length} 手 · ${$('segLvl').querySelector('[aria-pressed="true"]').textContent}`;
+  $('endScat').innerHTML = state.pgns.map((m, i) =>
+    `<li><span class="n">${i + 1}.</span><span class="who ${m.who}">${m.who === 'r' ? '红' : '蓝'}</span><span>${esc(m.s)}</span></li>`).join('');
+  $('veilEnd').classList.add('show');
+}
+
+$('btnReview').addEventListener('click', () => $('veilEnd').classList.remove('show'));
+$('btnAgain').addEventListener('click', () => { $('veilEnd').classList.remove('show'); newGame(); });
+$('btnCloseEnd').addEventListener('click', () => $('veilEnd').classList.remove('show'));
+
+function newGame(){
+  state.game = initState();
+  state.history = [];
+  state.pgns = [];
+  state.lastCol = null;
+  state.winCells = [];
+  state.winner = null;
+  state.over = false;
+  state.dropAnim = null;
+  renderBoard(); renderScat();
+  if (state.game.turn === aiSide()) scheduleAI();
+}
+
+$('btnNew').addEventListener('click', () => { newGame(); toast('新工地已开工'); });
+$('btnUndo').addEventListener('click', () => {
+  if (state.thinking || !state.history.length) return;
+  let steps = 1;
+  const last = state.history[state.history.length - 1];
+  if (last && last.game.turn !== state.playerSide && state.history.length >= 2) steps = 2;
+  for (let i = 0; i < steps && state.history.length; i++){
+    const h = state.history.pop();
+    state.game = h.game;
+    state.pgns = state.pgns.slice(0, h.pgns);
+    state.lastCol = h.lastCol;
+  }
+  state.over = false;
+  state.winCells = [];
+  state.winner = null;
+  renderBoard(); renderScat();
+  if (!state.over && state.game.turn === aiSide()) scheduleAI();
+});
+
+$('segSide').addEventListener('click', e => {
+  const b = e.target.closest('.opt');
+  if (!b) return;
+  $('segSide').querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', 'false'));
+  b.setAttribute('aria-pressed', 'true');
+  state.playerSide = b.dataset.side;
+  newGame();
+});
+$('segLvl').addEventListener('click', e => {
+  const b = e.target.closest('.opt');
+  if (!b) return;
+  $('segLvl').querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', 'false'));
+  b.setAttribute('aria-pressed', 'true');
+  state.level = b.dataset.l;
+});
+
+$('btnHelp').addEventListener('click', () => { $('veilHelp').classList.add('show'); $('btnHelpClose').focus(); });
+$('btnHelpClose').addEventListener('click', () => $('veilHelp').classList.remove('show'));
+$('veilHelp').addEventListener('click', e => { if (e.target === $('veilHelp')) $('veilHelp').classList.remove('show'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('veilHelp').classList.remove('show'); });
+$('btnTheme').addEventListener('click', () => {
+  const cur = document.documentElement.dataset.theme;
+  const next = cur === 'day' ? 'night' : 'day';
+  document.documentElement.dataset.theme = next;
+  $('btnTheme').textContent = next === 'day' ? '夜 版' : '日 版';
+});
+
+newGame();
+
+window.__rig = {
+  W, H, ORDER, initState, landRow, legalCols, applyMove, winCells, findWin, isFull,
+  evalBoard, minimax, chooseMove, LEVELS, MATE, pgnOf,
+  state: () => state
+};
+</script>
+</body>
+</html>
