@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鎏金阁 · 记忆翻牌 — PAIRS</title>
+<style>
+/* ========== 流派：1905 维也纳分离派（Klimt） ==========
+   金箔+蛋壳白+玛瑙黑+孔雀蓝+铜绿 / 夜=玛瑙黑金夜 */
+:root{
+  --fs-1: 28px; --fs-2: 19px; --fs-3: 16px; --fs-4: 13.5px; --fs-5: 11.5px;
+  --serif: 'Noto Serif SC', Georgia, 'Songti SC', 'STSong', serif;
+  --mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+}
+[data-theme="day"]{
+  --shell:#f2ecd9; --shell-d:#e6dfc8; --ink:#1b1815; --ink-soft:#7a7264;
+  --gold:#c9a227; --gold-d:#a3821c; --peacock:#16636b; --verdigris:#3f7a5e;
+  --brown:#4a3b28; --line:#cdbf9d; --line-hard:#8a7a52;
+  --cardback:#efe7cd;
+  --shadow:0 1px 0 rgba(27,24,21,.16), 0 10px 26px -18px rgba(74,59,40,.6);
+}
+[data-theme="night"]{
+  --shell:#181510; --shell-d:#221d15; --ink:#ead9a0; --ink-soft:#9b8a5e;
+  --gold:#e3bd3a; --gold-d:#f0d060; --peacock:#4fa3ac; --verdigris:#6aa88a;
+  --brown:#a08a5e; --line:#4a3d24; --line-hard:#8a7434;
+  --cardback:#241e13;
+  --shadow:0 1px 0 rgba(0,0,0,.6), 0 12px 30px -18px rgba(0,0,0,.9);
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--serif); color:var(--ink); background:var(--shell); font-size:var(--fs-4);
+  line-height:1.7; transition:background .3s, color .3s}
+[data-theme="day"] body{
+  background-image:
+    linear-gradient(rgba(201,162,39,.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(201,162,39,.09) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 0%, rgba(22,99,107,.05), transparent 50%);
+  background-size:56px 56px, 56px 56px, auto;
+}
+[data-theme="night"] body{
+  background-image:
+    radial-gradient(ellipse at 50% -6%, rgba(227,189,58,.08), transparent 55%),
+    linear-gradient(rgba(227,189,58,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(227,189,58,.045) 1px, transparent 1px);
+  background-size:auto, 56px 56px, 56px 56px;
+}
+.wrap{max-width:980px; margin:0 auto; padding:22px 20px 56px}
+
+header{display:flex; align-items:center; gap:16px; margin-bottom:16px; flex-wrap:wrap}
+.glyph{flex:none; width:54px; height:54px}
+.glyph svg{width:100%; height:100%; display:block}
+.ttl h1{font-size:var(--fs-1); font-weight:700; letter-spacing:.14em; line-height:1.12}
+.ttl .en{font-family:var(--mono); font-size:var(--fs-5); letter-spacing:.46em; color:var(--gold-d);
+  margin-top:6px; text-transform:uppercase}
+.ttl .sub{font-size:var(--fs-5); color:var(--ink-soft); margin-top:4px; letter-spacing:.1em}
+.headright{margin-left:auto; display:flex; gap:8px; flex-wrap:wrap}
+button{font-family:inherit; color:inherit; cursor:pointer; background:none; border:none}
+button:focus-visible, select:focus-visible, [tabindex]:focus-visible{outline:2px solid var(--gold-d); outline-offset:2px}
+.goldbtn{font-size:var(--fs-5); letter-spacing:.3em; padding:8px 12px 8px 16px; min-height:38px;
+  border:1px solid var(--line-hard); color:var(--ink); background:var(--shell-d); transition:background .15s}
+.goldbtn:hover{background:var(--shell)}
+.goldbtn:active{transform:translateY(1px)}
+
+/* ---------- 工具条 ---------- */
+.toolbar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;
+  border:1px solid var(--line-hard); background:var(--shell-d); box-shadow:var(--shadow); padding:10px 14px}
+.toolbar .lbl{font-size:var(--fs-5); letter-spacing:.24em; color:var(--ink-soft)}
+.toolbar select{border:1px solid var(--line-hard); background:var(--shell); color:var(--ink);
+  font-family:inherit; font-size:var(--fs-4); padding:6px 8px; min-height:36px; min-width:0}
+.toolbar .st{margin-left:auto; display:flex; gap:12px; flex-wrap:wrap}
+.plaque{font-family:var(--mono); font-size:var(--fs-5); letter-spacing:.08em;
+  border:1px solid var(--gold-d); padding:4px 10px; color:var(--ink-soft); font-variant-numeric:tabular-nums}
+.plaque b{color:var(--ink); font-weight:700; font-size:var(--fs-4)}
+.plaque.hot b{color:var(--verdigris)}
+
+/* ---------- 牌阵 ---------- */
+.boardwrap{display:flex; justify-content:center}
+.board{display:grid; gap:10px; width:min(640px, 100%)}
+.board[data-cols="4"]{grid-template-columns:repeat(4, minmax(0, 1fr))}
+.board[data-cols="6"]{grid-template-columns:repeat(6, minmax(0, 1fr))}
+.cell{position:relative; aspect-ratio:3/4; perspective:700px; min-width:0}
+.flip{position:absolute; inset:0}
+.face{display:none}
+/* 翻开与封存切换到正面：一次性翻面动画后落在无旋转的稳定层（headless 截图与低性能设备友好） */
+.cell.open .face.back, .cell.done .face.back{display:none}
+.cell.open .face.front, .cell.done .face.front{display:flex}
+.cell.open .flip{animation:flipin .38s ease}
+.cell.done .flip{animation:flipin .38s ease, seal .5s ease .18s}
+@keyframes flipin{0%{transform:rotateY(180deg)}100%{transform:rotateY(0deg)}}
+@keyframes seal{40%{transform:scale(1.07)}}
+.face{position:absolute; inset:0;
+  align-items:center; justify-content:center; cursor:pointer;
+  border:1px solid var(--line-hard)}
+.face.back{display:flex; background:var(--cardback)}
+.face.back::after{content:''; position:absolute; inset:4px; border:1px solid var(--gold-d); opacity:.7; pointer-events:none}
+.face.front{background:var(--shell); border-color:var(--gold-d)}
+.cell.done .face.front{background:var(--shell-d); cursor:default}
+.face svg{width:52%; height:52%}
+.face .bsym{width:44%; height:44%; opacity:.92}
+.cell.miss .face.front{border-color:var(--peacock); box-shadow:inset 0 0 0 2px var(--peacock)}
+.cell:hover:not(.done) .flip{filter:brightness(1.04)}
+
+/* ---------- 落幕海报 ---------- */
+.veil{position:fixed; inset:0; background:rgba(27,24,21,.66); display:none;
+  align-items:center; justify-content:center; z-index:40; padding:20px}
+.fin{border:2px solid var(--gold-d); background:var(--shell); max-width:440px; width:100%;
+  box-shadow:var(--shadow); text-align:center; padding:26px 22px}
+.fin .band{font-family:var(--mono); font-size:var(--fs-5); letter-spacing:.5em; color:var(--gold-d); margin-bottom:8px}
+.fin h2{font-size:26px; letter-spacing:.3em; margin-bottom:4px}
+.fin .row{display:flex; justify-content:center; gap:18px; flex-wrap:wrap; margin:14px 0 18px}
+.fin .row div{font-size:var(--fs-5); color:var(--ink-soft); letter-spacing:.14em}
+.fin .row b{display:block; font-family:var(--mono); font-size:22px; color:var(--ink); margin-top:2px}
+.fin .note{font-size:var(--fs-5); color:var(--verdigris); min-height:1.4em; margin-bottom:14px}
+.fin button{min-width:150px; min-height:44px; border:2px solid var(--gold-d); color:var(--gold-d);
+  background:var(--cardback); font-size:var(--fs-4); font-weight:700; letter-spacing:.3em; text-indent:.3em}
+.fin button:hover{background:var(--shell-d)}
+
+.toast{position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(16px);
+  background:var(--ink); color:var(--shell); font-size:var(--fs-4); letter-spacing:.2em;
+  padding:10px 20px; opacity:0; pointer-events:none; transition:.22s; z-index:60}
+[data-theme="night"] .toast{color:#181510}
+.toast.show{opacity:1; transform:translateX(-50%)}
+
+footer{margin-top:26px; text-align:center; font-size:var(--fs-5); color:var(--ink-soft); letter-spacing:.3em}
+footer .rule{display:inline-block; width:90px; height:1px; background:var(--line-hard);
+  vertical-align:middle; margin:0 14px}
+
+@media (max-width:640px){
+  .wrap{padding:14px 12px 40px}
+  .board{gap:7px}
+  .glyph{width:42px; height:42px}
+  .ttl h1{font-size:23px}
+  .toolbar .st{margin-left:0; width:100%}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none !important; transition:none !important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="glyph" aria-hidden="true">
+    <svg viewBox="0 0 54 54">
+      <rect x="5" y="5" width="44" height="44" fill="none" stroke="var(--gold-d)" stroke-width="2"/>
+      <rect x="10" y="10" width="34" height="34" fill="none" stroke="var(--peacock)" stroke-width="1.2"/>
+      <path d="M27 13 L41 41 L13 41 Z" fill="none" stroke="var(--gold-d)" stroke-width="1.6"/>
+      <circle cx="27" cy="32" r="3.4" fill="var(--verdigris)"/>
+    </svg>
+  </div>
+  <div class="ttl">
+    <h1>鎏金阁 · 记忆翻牌</h1>
+    <div class="en">Pairs — Vergoldete Kartei</div>
+    <div class="sub">1905 维也纳分离派金箔卡阵 · 一对一对成双 · 连击加成 · 全部本地对局零上传</div>
+  </div>
+  <div class="headright">
+    <button class="goldbtn" id="btnHelp">规 程</button>
+    <button class="goldbtn" id="btnTheme">熄 灯</button>
+  </div>
+</header>
+
+<div class="toolbar">
+  <span class="lbl">牌 阵</span>
+  <select id="sizeSel" aria-label="牌阵大小">
+    <option value="6">六对 · 静赏</option>
+    <option value="8" selected>八对 · 正席</option>
+    <option value="12">十二对 · 全阁</option>
+  </select>
+  <button class="goldbtn" id="btnNew">重 新 铺 金</button>
+  <span class="st">
+    <span class="plaque">步 <b id="pmoves">0</b></span>
+    <span class="plaque">连 <b id="pcombo">0</b></span>
+    <span class="plaque hot">分 <b id="pscore">0</b></span>
+    <span class="plaque">时 <b id="ptime">0:00</b></span>
+    <span class="plaque">对 <b id="pfound">0/8</b></span>
+  </span>
+</div>
+
+<div class="boardwrap"><div class="board" id="board" data-cols="4" role="grid" aria-label="翻牌阵"></div></div>
+
+<footer><span class="rule"></span>GILT · PAIR · TRIUMPH<span class="rule"></span></footer>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<div class="veil" id="veilHelp" role="dialog" aria-modal="true">
+  <div class="fin">
+    <div class="band">REGLEMENT</div>
+    <h2>阁 规</h2>
+    <div class="note" style="margin-top:10px">金箔之下皆成双。</div>
+    <p style="text-align:left; font-size:var(--fs-4)">每次翻开两张：成双则鎏金封存（并亮出符纹），不成双则稍候扣回。连续成双为连击——每次配对得 100×连击数，失手连击归零。步数只计成组翻开；计时自第一翻起走。</p>
+    <p style="text-align:left; font-size:var(--fs-4); margin-top:8px">三档牌阵：六对静赏（4×3）、八对正席（4×4）、十二对全阁（6×4）。各档最快纪录记入本机。重铺金即换一局新阵。</p>
+    <button id="btnHelpClose">开 席</button>
+  </div>
+</div>
+
+<div class="veil" id="veilFin" role="dialog" aria-modal="true">
+  <div class="fin">
+    <div class="band">TRIUMPH</div>
+    <h2>全 阁 鎏 金</h2>
+    <div class="row">
+      <div>步数<b id="fmoves">—</b></div>
+      <div>用时<b id="ftime">—</b></div>
+      <div>最佳连击<b id="fcombo">—</b></div>
+      <div>得分<b id="fscore">—</b></div>
+    </div>
+    <div class="note" id="fnote"></div>
+    <button id="btnAgain">再 铺 一 阵</button>
+  </div>
+</div>
+
+<script>
+/* ==================== 纯函数区 ==================== */
+const SYMBOLS = ['vine', 'eye', 'spiral', 'star', 'moon', 'tree',
+                 'swirl', 'lily', 'sun', 'wave', 'leaf', 'bell'];
+function mulberry32(a){
+  a |= 0;
+  return function(){
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t = (t ^ (t + Math.imul(t ^ (t >>> 7), t | 61)));
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function makeDeck(nPairs, seed){
+  const rnd = mulberry32(seed);
+  const deck = [];
+  for (let i = 0; i < nPairs; i++){ deck.push(i, i); }
+  for (let i = deck.length - 1; i > 0; i--){
+    const j = Math.floor(rnd() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+function deckSymbols(deck){ return deck.map(k => SYMBOLS[k]); }
+const COLS = { 6: 4, 8: 4, 12: 6 };
+function colsFor(nPairs){ return COLS[nPairs]; }
+function fmtTime(sec){
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m + ':' + String(s).padStart(2, '0');
+}
+/* ==================== 纯函数区终 ==================== */
+
+const $ = id => document.getElementById(id);
+const BACK_SVG = `<svg viewBox="0 0 60 80" class="bsym" aria-hidden="true">
+  <rect x="8" y="8" width="44" height="64" fill="none" stroke="var(--gold-d)" stroke-width="1.4"/>
+  <rect x="14" y="14" width="32" height="52" fill="var(--gold)" opacity=".18"/>
+  <path d="M30 22 L40 58 L20 58 Z" fill="none" stroke="var(--gold-d)" stroke-width="1.2"/>
+  <circle cx="30" cy="46" r="4" fill="var(--gold-d)" opacity=".85"/>
+  <circle cx="30" cy="18" r="2" fill="var(--peacock)"/></svg>`;
+function frontSVG(sym){
+  const P = {
+    vine:   '<path d="M14 62 C14 42 24 40 24 30 C24 20 34 20 34 28 C34 36 44 38 44 24" fill="none" stroke="var(--verdigris)" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="30" r="3.4" fill="var(--gold-d)"/><circle cx="34" cy="28" r="3.4" fill="var(--gold-d)"/>',
+    eye:    '<path d="M10 40 Q30 18 50 40 Q30 62 10 40 Z" fill="none" stroke="var(--peacock)" stroke-width="3"/><circle cx="30" cy="40" r="7" fill="var(--peacock)"/><circle cx="30" cy="40" r="2.6" fill="var(--shell)"/>',
+    spiral: '<path d="M30 40 m0 -2 a2 2 0 0 1 2 2 a5 5 0 0 1 -5 5 a9 9 0 0 1 -9 -9 a14 14 0 0 1 14 -14 a19 19 0 0 1 19 19" fill="none" stroke="var(--gold-d)" stroke-width="3.2" stroke-linecap="round"/>',
+    star:   '<path d="M30 14 L35 32 L54 32 L39 43 L44 61 L30 50 L16 61 L21 43 L6 32 L25 32 Z" fill="none" stroke="var(--gold-d)" stroke-width="2.6" stroke-linejoin="round"/>',
+    moon:   '<path d="M42 14 C22 24 22 56 42 66 C33 54 33 26 42 14 Z" fill="var(--peacock)" opacity=".85"/><circle cx="42" cy="20" r="2.4" fill="var(--gold-d)"/>',
+    tree:   '<path d="M30 12 L48 64 L12 64 Z" fill="none" stroke="var(--brown)" stroke-width="3" stroke-linejoin="round"/><circle cx="30" cy="46" r="4" fill="var(--verdigris)"/><path d="M30 30 L30 24 M26 38 L22 33 M34 38 L38 33" stroke="var(--brown)" stroke-width="2"/>',
+    swirl:  '<path d="M12 44 Q22 24 34 30 Q44 35 40 44 Q36 52 28 48 Q22 45 26 38" fill="none" stroke="var(--verdigris)" stroke-width="3.2" stroke-linecap="round"/><circle cx="44" cy="24" r="3.6" fill="var(--gold-d)"/>',
+    lily:   '<path d="M30 62 L30 34 M30 34 C22 30 20 20 26 14 C28 22 30 24 30 34 C30 24 32 22 34 14 C40 20 38 30 30 34" fill="none" stroke="var(--verdigris)" stroke-width="2.8" stroke-linejoin="round"/>',
+    sun:    '<circle cx="30" cy="40" r="10" fill="var(--gold-d)"/><g stroke="var(--gold-d)" stroke-width="2.6"><path d="M30 20 L30 14 M30 60 L30 66 M10 40 L4 40 M50 40 L56 40 M16 26 L12 22 M44 26 L48 22 M16 54 L12 58 M44 54 L48 58"/></g>',
+    wave:   '<path d="M8 44 Q17 32 26 44 Q35 56 44 44 Q48 38 52 40" fill="none" stroke="var(--peacock)" stroke-width="3.4" stroke-linecap="round"/><path d="M8 54 Q17 42 26 54" fill="none" stroke="var(--peacock)" stroke-width="2.2" opacity=".6"/>',
+    leaf:   '<path d="M30 64 C14 48 14 28 30 16 C46 28 46 48 30 64 Z" fill="none" stroke="var(--verdigris)" stroke-width="3"/><path d="M30 60 L30 20" stroke="var(--verdigris)" stroke-width="2"/>',
+    bell:   '<path d="M18 48 Q18 26 30 24 Q42 26 42 48 L46 52 L14 52 Z" fill="none" stroke="var(--gold-d)" stroke-width="2.8" stroke-linejoin="round"/><circle cx="30" cy="58" r="3.4" fill="var(--gold-d)"/>',
+  };
+  return `<svg viewBox="0 0 60 80">${P[sym] || P.star}</svg>`;
+}
+
+const state = {
+  pairs: 16, deck: [], seed: 0, open: [], matched: new Set(),
+  moves: 0, combo: 0, bestCombo: 0, score: 0,
+  started: false, over: true, lock: false, t0: 0, elapsed: 0, timer: null
+};
+const MISS_MS = 900;
+
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+function bestKey(np){ return 'pairs-best-' + np; }
+
+function renderStats(){
+  $('pmoves').textContent = state.moves;
+  $('pcombo').textContent = state.combo;
+  $('pscore').textContent = state.score;
+  $('ptime').textContent = fmtTime(state.elapsed);
+  $('pfound').textContent = state.matched.size / 2 + '/' + state.pairs;
+}
+
+function buildBoard(){
+  const cols = colsFor(state.pairs);
+  const b = $('board');
+  b.dataset.cols = cols;
+  b.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
+  b.innerHTML = state.deck.map((k, i) =>
+    `<div class="cell" data-i="${i}" role="gridcell" tabindex="0" aria-label="牌 ${i + 1}">
+      <div class="flip">
+        <div class="face back">${BACK_SVG}</div>
+        <div class="face front" data-sym="${SYMBOLS[k]}">${frontSVG(SYMBOLS[k])}</div>
+      </div>
+    </div>`).join('');
+}
+
+function newGame(){
+  state.seed = (Date.now() & 0x7fffffff) >>> 0;
+  startWith(state.pairs, state.seed);
+  toast('新阵已铺——seed ' + state.seed);
+}
+function startWith(np, seed){
+  state.pairs = np;
+  state.deck = makeDeck(np, seed);
+  state.seed = seed;
+  state.open = [];
+  state.matched = new Set();
+  state.moves = 0; state.combo = 0; state.bestCombo = 0; state.score = 0;
+  state.started = false; state.over = false; state.lock = false;
+  state.elapsed = 0;
+  clearInterval(state.timer);
+  state.timer = null;
+  $('veilFin').style.display = 'none';
+  buildBoard();
+  renderStats();
+}
+
+function onCellClick(cell){
+  if (state.over || state.lock) return;
+  const i = +cell.dataset.i;
+  if (state.matched.has(i) || state.open.includes(i)) return;
+  if (!state.started){
+    state.started = true;
+    state.t0 = Date.now();
+    state.timer = setInterval(() => {
+      state.elapsed = Math.floor((Date.now() - state.t0) / 1000);
+      $('ptime').textContent = fmtTime(state.elapsed);
+    }, 500);
+  }
+  state.open.push(i);
+  cell.classList.add('open');
+  if (state.open.length === 2){
+    state.moves++;
+    const [a, b] = state.open;
+    const ca = document.querySelector(`.cell[data-i="${a}"]`);
+    const cb = document.querySelector(`.cell[data-i="${b}"]`);
+    if (state.deck[a] === state.deck[b]){
+      state.combo++;
+      state.bestCombo = Math.max(state.bestCombo, state.combo);
+      state.score += 100 * state.combo;
+      state.matched.add(a); state.matched.add(b);
+      ca.classList.add('done'); cb.classList.add('done');
+      ca.classList.remove('open'); cb.classList.remove('open');
+      state.open = [];
+      if (state.combo >= 3) toast('连击 ×' + state.combo + '——金光加成');
+      if (state.matched.size === state.deck.length) finish();
+      renderStats();
+    } else {
+      state.combo = 0;
+      state.lock = true;
+      ca.classList.add('miss'); cb.classList.add('miss');
+      renderStats();
+      setTimeout(() => {
+        ca.classList.remove('open', 'miss');
+        cb.classList.remove('open', 'miss');
+        state.open = [];
+        state.lock = false;
+      }, MISS_MS);
+    }
+  } else {
+    renderStats();
+  }
+}
+
+$('board').addEventListener('click', e => {
+  const cell = e.target.closest('.cell');
+  if (cell) onCellClick(cell);
+});
+$('board').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const cell = e.target.closest('.cell');
+  if (cell){ e.preventDefault(); onCellClick(cell); }
+});
+
+function finish(){
+  state.over = true;
+  clearInterval(state.timer);
+  const bk = bestKey(state.pairs);
+  const prev = +(localStorage.getItem(bk) || 0);
+  let note = '此阵封金入档。';
+  if (state.score > prev){
+    localStorage.setItem(bk, String(state.score));
+    note = '新纪录！超越旧档 ' + prev + ' 分。';
+  } else if (prev > 0){
+    note = '本机最佳 ' + prev + ' 分，尚待超越。';
+  }
+  $('fmoves').textContent = state.moves;
+  $('ftime').textContent = fmtTime(state.elapsed);
+  $('fcombo').textContent = '×' + state.bestCombo;
+  $('fscore').textContent = state.score;
+  $('fnote').textContent = note;
+  setTimeout(() => { $('veilFin').style.display = 'flex'; $('btnAgain').focus(); }, 650);
+}
+
+$('btnAgain').addEventListener('click', () => newGame());
+$('btnNew').addEventListener('click', () => newGame());
+$('sizeSel').addEventListener('change', () => {
+  state.pairs = +$('sizeSel').value;
+  startWith(state.pairs, state.seed || 42);
+  toast('牌阵已换——' + $('sizeSel').selectedOptions[0].textContent.trim());
+});
+$('btnHelp').addEventListener('click', () => { $('veilHelp').style.display = 'flex'; $('btnHelpClose').focus(); });
+$('btnHelpClose').addEventListener('click', () => { $('veilHelp').style.display = 'none'; });
+$('veilHelp').addEventListener('click', e => { if (e.target === $('veilHelp')) $('veilHelp').style.display = 'none'; });
+$('veilFin').addEventListener('click', e => { if (e.target === $('veilFin')) $('veilFin').style.display = 'none'; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape'){ $('veilHelp').style.display = 'none'; $('veilFin').style.display = 'none'; } });
+$('btnTheme').addEventListener('click', () => {
+  const cur = document.documentElement.dataset.theme;
+  const next = cur === 'day' ? 'night' : 'day';
+  document.documentElement.dataset.theme = next;
+  $('btnTheme').textContent = next === 'day' ? '熄 灯' : '燃 灯';
+});
+
+startWith(8, 42);
+window.__rig = { mulberry32, makeDeck, deckSymbols, SYMBOLS, colsFor, fmtTime,
+  state: () => state, startWith, bestKey };
+</script>
+</body>
+</html>
