@@ -4,6 +4,9 @@ import { S } from './state.js';
 import { initNet, netSend, sendInit, sendShot, sendSettled, syncModeSegUI, startOnlineRound, leaveRoom } from './net.js';
 import { NET, canLocalAim } from './netstate.js';
 import { canvas, ctx, cueCanvas, cueCtx, elPowerTrack, elPowerFill, elPowerHandle, elPowerVal, elSpinPad, elSpinDot, elSpinReadout, btnAimLock, btnShoot, keysModal, menuModal, winModal, themeModal, fitCueOverlay } from './dom.js';
+
+// 打开 modal：.open 控制 display，同时重置内部滚动（矮视口下 modal 自身可滚，重开时回到顶部）
+const openModal = (m) => { m.classList.add("open"); m.scrollTop = 0; };
 import { WORLD_W, WORLD_H, FELT_L, FELT_R, FELT_T, FELT_B, FELT_W, FELT_H, BALL_R, HEAD_STRING_X, FOOT_SPOT_X, CENTER_Y, POCKETS, BALL_COLORS } from './constants.js';
 import { makeBall, getCueBall, groupOf, remainingBallsFor, canTargetEight, isValidCuePlacement } from './balls.js';
 import { stepPhysics, allBallsStopped } from './physics.js';
@@ -288,7 +291,7 @@ canvas.addEventListener("pointerup", (e) => {
   activePointerId = null;
 });
 
-canvas.addEventListener("pointercancel", (e) => {
+const cancelPointer = (e) => {
   if (e.pointerId !== activePointerId) return;
   isDraggingCueBall = false;
   isDraggingAim = false;
@@ -299,7 +302,9 @@ canvas.addEventListener("pointercancel", (e) => {
   }
   pointerMode = null;
   activePointerId = null;
-});
+};
+canvas.addEventListener("pointercancel", cancelPointer);
+canvas.addEventListener("lostpointercapture", cancelPointer);
 
 canvas.addEventListener("contextmenu", (e) => {
   e.preventDefault();
@@ -343,7 +348,7 @@ if (btnShoot) {
     initiateShot(S.aimAngle, p, S.spinX, S.spinY);
   });
 }
-document.getElementById("btnKeys").addEventListener("click", () => keysModal.classList.add("open"));
+document.getElementById("btnKeys").addEventListener("click", () => openModal(keysModal));
 document.getElementById("btnCloseKeys").addEventListener("click", () => keysModal.classList.remove("open"));
 
 window.addEventListener("keydown", (e) => {
@@ -441,11 +446,11 @@ document.getElementById("btnSound").addEventListener("click", (e) => {
   if (on) ensureAudio();
 });
 
-document.getElementById("btnMenu").addEventListener("click", () => menuModal.classList.add("open"));
+document.getElementById("btnMenu").addEventListener("click", () => openModal(menuModal));
 document.getElementById("btnCloseMenu").addEventListener("click", () => menuModal.classList.remove("open"));
 document.getElementById("btnWinMenu").addEventListener("click", () => {
   winModal.classList.remove("open");
-  menuModal.classList.add("open");
+  openModal(menuModal);
 });
 
 // 球房主题工坊：呢面/球杆独立混搭，真实材质缩略预览
@@ -476,7 +481,7 @@ document.querySelectorAll("#cueGroup .felt-chip").forEach(btn => {
 });
 document.getElementById("btnFelt").addEventListener("click", () => {
   drawThemePreviews();
-  themeModal.classList.add("open");
+  openModal(themeModal);
 });
 
 document.querySelectorAll("#diffGroup .seg-btn").forEach(btn => {
@@ -715,7 +720,7 @@ export function declareWin(winnerIdx, reason) {
   document.getElementById("statShots").textContent = S.shotCount;
   document.getElementById("statPots").textContent = S.potCount;
   document.getElementById("statStreak").textContent = S.maxStreak;
-  winModal.classList.add("open");
+  openModal(winModal);
   updateHUD();
 }
 
@@ -804,7 +809,7 @@ const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom && /^[A-Za-z0-9]{4}$/.test(urlRoom)) {
   S.pendingMode = "online";
   syncModeSegUI();
-  menuModal.classList.add("open");
+  openModal(menuModal);
   document.getElementById("joinCodeInput").value = urlRoom.toUpperCase();
   setTimeout(() => document.getElementById("btnJoinRoom").click(), 350);
 }
@@ -843,5 +848,5 @@ document.addEventListener("pointerdown", (e) => {
 document.getElementById("btnOnlineTop").addEventListener("click", () => {
   S.pendingMode = "online";
   syncModeSegUI();
-  menuModal.classList.add("open");
+  openModal(menuModal);
 });

@@ -88,7 +88,7 @@ function updateHUD() {
     }
   });
 
-  elTurnPill.className = "S.turn-pill" + (S.ballInHand ? " foul" : "");
+  elTurnPill.className = "turn-pill" + (S.ballInHand ? " foul" : "");
   if (S.gameOver) {
     elTurnPill.textContent = "对局结束";
   } else if (S.state === "ai_thinking") {

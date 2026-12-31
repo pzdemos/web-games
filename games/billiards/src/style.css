@@ -43,6 +43,7 @@ html, body {
   display: flex;
   flex-direction: column;
   width: 100%;
+  height: 100vh;   /* 不支持 dvh 的旧 iOS 回退 */
   height: 100dvh;
   max-width: 1480px;
   margin: 0 auto;
@@ -53,16 +54,15 @@ html, body {
 
     /* Top HUD */
 .hud {
-  position: relative;   /* backdrop-filter 使 .hud 成为层叠上下文；抬高于 .stage 让溢出的工具抽屉可点 */
+  /* 不用 backdrop-filter：WebKit 会把带模糊的层做成合成层，溢出边界的子元素（工具抽屉）在 iOS 上点不到 */
+  position: relative;   /* 抬高于 .stage(position:relative)，让溢出的工具抽屉可点 */
   z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  background: var(--panel);
+  background: #141c24;
   border: 1px solid var(--border);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   border-radius: var(--radius);
   padding: 5px 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
@@ -204,9 +204,7 @@ html, body {
   flex-direction: column;
   min-width: 128px;
   padding: 8px;
-  background: rgba(16, 22, 29, 0.92);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: #10161d;
   border: 1px solid rgba(255,255,255,0.08);
   border-radius: 14px;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
@@ -490,8 +488,9 @@ html, body {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   display: none;
-  align-items: center;
+  align-items: flex-start;   /* 矮视口下允许从顶部开始滚动，而不是居中裁掉两端 */
   justify-content: center;
+  overflow-y: auto;
   z-index: 60;
   padding: 16px;
 }
@@ -500,6 +499,9 @@ html, body {
 .modal {
   width: 100%;
   max-width: 390px;
+  margin: auto;   /* 视口够高时仍垂直居中；不够时随 backdrop 滚动 */
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   background: linear-gradient(180deg, #1a242e 0%, #111820 100%);
   border: 1px solid rgba(255,255,255,0.14);
   border-radius: 18px;
@@ -976,8 +978,6 @@ kbd {
     min-width: auto;
     padding: 0;
     background: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
     border: none;
     border-radius: 0;
     box-shadow: none;
