@@ -6,7 +6,12 @@ import { NET, canLocalAim } from './netstate.js';
 import { canvas, ctx, cueCanvas, cueCtx, elPowerTrack, elPowerFill, elPowerHandle, elPowerVal, elSpinPad, elSpinDot, elSpinReadout, btnAimLock, btnShoot, keysModal, menuModal, winModal, themeModal, fitCueOverlay } from './dom.js';
 
 // 打开 modal：.open 控制 display，同时重置内部滚动（矮视口下 modal 自身可滚，重开时回到顶部）
-const openModal = (m) => { m.classList.add("open"); m.scrollTop = 0; };
+const openModal = (backdrop) => {
+  backdrop.classList.add("open");
+  backdrop.scrollTop = 0;
+  const panel = backdrop.querySelector(".modal");   // 矮视口下实际滚动的是面板，display:none 期间浏览器会记住它的滚动位置
+  if (panel) panel.scrollTop = 0;
+};
 import { WORLD_W, WORLD_H, FELT_L, FELT_R, FELT_T, FELT_B, FELT_W, FELT_H, BALL_R, HEAD_STRING_X, FOOT_SPOT_X, CENTER_Y, POCKETS, BALL_COLORS } from './constants.js';
 import { makeBall, getCueBall, groupOf, remainingBallsFor, canTargetEight, isValidCuePlacement } from './balls.js';
 import { stepPhysics, allBallsStopped } from './physics.js';
