@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>释码局 · 乱码侦探 — DECODE</title>
+<style>
+/* ========== 流派：1970 贝尔实验室 电传机房 ==========
+   穿孔纸带米白+机箱灰绿+磷光绿单色屏+键帽棕+钢青深灰 / 夜=机房夜班只留磷光 */
+:root{
+  --fs-1: 28px; --fs-2: 19px; --fs-3: 16px; --fs-4: 13.5px; --fs-5: 11.5px;
+  --serif: 'Noto Serif SC', Georgia, 'Songti SC', 'STSong', serif;
+  --mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+}
+[data-theme="day"]{
+  --paper:#e8e4d8; --paper-d:#d8d3c3; --panel:#efecdf; --ink:#2e3336; --ink-soft:#78807a;
+  --green:#3fca7f; --green-dim:#2f6e50; --crtbg:#17251e;
+  --greige:#6b7268; --keycap:#8a4a3a; --steel:#3a4548;
+  --line:#c3bdb0; --line-hard:#5a625d;
+  --shadow:0 1px 0 rgba(46,51,54,.2), 0 10px 26px -18px rgba(46,51,54,.55);
+}
+[data-theme="night"]{
+  --paper:#121a15; --paper-d:#0d1410; --panel:#16211a; --ink:#cfe6d6; --ink-soft:#6d8577;
+  --green:#4fe396; --green-dim:#3f8f66; --crtbg:#0a120d;
+  --greige:#4a5650; --keycap:#a05543; --steel:#2a3336;
+  --line:#2c3a31; --line-hard:#4c5e53;
+  --shadow:0 1px 0 rgba(0,0,0,.6), 0 12px 30px -18px rgba(0,0,0,.9);
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--serif); color:var(--ink); background:var(--paper); font-size:var(--fs-4);
+  line-height:1.7; transition:background .3s, color .3s}
+[data-theme="day"] body{
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 46px, rgba(46,51,54,.05) 46px 47px),
+    linear-gradient(180deg, transparent 0 0);
+  background-size:47px 100%;
+}
+[data-theme="night"] body{
+  background-image:radial-gradient(ellipse at 50% -10%, rgba(79,227,150,.06), transparent 55%);
+}
+.wrap{max-width:1080px; margin:0 auto; padding:22px 20px 56px}
+
+header{display:flex; align-items:center; gap:16px; margin-bottom:18px; flex-wrap:wrap}
+.badge{flex:none; width:54px; height:54px}
+.badge svg{width:100%; height:100%; display:block}
+.ttl h1{font-size:var(--fs-1); font-weight:700; letter-spacing:.14em; line-height:1.12}
+.ttl .en{font-family:var(--mono); font-size:var(--fs-5); letter-spacing:.44em; color:var(--green-dim);
+  margin-top:6px; text-transform:uppercase}
+[data-theme="night"] .ttl .en{color:var(--green)}
+.ttl .sub{font-size:var(--fs-5); color:var(--ink-soft); margin-top:4px; letter-spacing:.1em}
+.headright{margin-left:auto; display:flex; gap:8px; flex-wrap:wrap}
+button{font-family:inherit; color:inherit; cursor:pointer; background:none; border:none}
+button:focus-visible, select:focus-visible, input:focus-visible{outline:2px solid var(--green-dim); outline-offset:2px}
+.mechbtn{font-size:var(--fs-5); letter-spacing:.3em; padding:8px 12px 8px 16px; min-height:38px;
+  border:1px solid var(--line-hard); color:var(--ink); background:var(--paper-d); transition:background .15s}
+.mechbtn:hover{background:var(--panel)}
+.mechbtn:active{transform:translateY(1px)}
+
+.grid{display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:20px; align-items:start}
+.panel{border:1px solid var(--line-hard); background:var(--panel); box-shadow:var(--shadow); position:relative}
+.panel::after{content:''; position:absolute; inset:3px; border:1px solid var(--line); pointer-events:none}
+.phead{display:flex; align-items:baseline; gap:10px; padding:12px 18px 10px; border-bottom:1px solid var(--line-hard)}
+.phead h2{font-size:var(--fs-2); letter-spacing:.22em; font-weight:700}
+.phead .tag{font-family:var(--mono); font-size:10.5px; letter-spacing:.2em; color:var(--green-dim);
+  margin-left:auto; text-transform:uppercase}
+[data-theme="night"] .phead .tag{color:var(--green)}
+.pbody{padding:14px 16px 16px}
+
+textarea{width:100%; min-height:130px; resize:vertical; border:1px solid var(--line);
+  background:var(--paper); color:var(--ink); font-family:var(--mono); font-size:var(--fs-4);
+  line-height:1.6; padding:12px}
+textarea:focus{outline:2px solid var(--green-dim); border-color:var(--green-dim)}
+.tape{font-family:var(--mono); font-size:10.5px; color:var(--ink-soft); letter-spacing:.14em; margin-top:8px;
+  white-space:pre-wrap; word-break:break-all; max-height:96px; overflow:auto}
+.tape b{color:var(--ink); font-weight:700}
+
+.samples{display:flex; flex-wrap:wrap; gap:6px; margin-top:12px}
+.samples button{font-size:10.5px; letter-spacing:.06em; padding:5px 9px; min-height:30px;
+  border:1px solid var(--line-hard); background:var(--paper-d); color:var(--ink)}
+.samples button:hover{background:var(--panel)}
+
+.crt{background:var(--crtbg); border:1px solid var(--line-hard); padding:12px; min-height:300px;
+  font-family:var(--mono); font-size:var(--fs-5); line-height:1.75; color:var(--green); word-break:break-all;
+  text-shadow:0 0 5px rgba(63,202,127,.35)}
+[data-theme="day"] .crt{color:#5adb96}
+.crt .dim{color:var(--green-dim); text-shadow:none}
+[data-theme="night"] .crt .dim{color:#356e51}
+.cand{display:block; width:100%; text-align:left; padding:7px 9px; border:1px solid transparent;
+  color:var(--green); font-family:var(--mono); font-size:var(--fs-5); line-height:1.6; word-break:break-all}
+.cand:hover{border-color:var(--green-dim); background:rgba(63,202,127,.06)}
+.cand .rk{display:inline-block; min-width:52px; color:var(--crtbg); background:var(--green);
+  text-shadow:none; text-align:center; padding:0 5px; margin-right:8px; font-weight:700}
+.cand .pair{color:var(--green-dim)}
+[data-theme="night"] .cand .pair{color:#356e51}
+.cand .out{color:var(--green)}
+.cand.best .rk{background:var(--green); box-shadow:0 0 10px rgba(79,227,150,.6)}
+.crt .warn{color:#e0b34f; text-shadow:none}
+
+.mrow{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:10px}
+.mrow select, .mrow input{border:1px solid var(--line-hard); background:var(--paper); color:var(--ink);
+  font-family:var(--mono); font-size:var(--fs-5); padding:6px 8px; min-height:34px; min-width:0}
+.mrow select{flex:1}
+.mrow .x{color:var(--ink-soft); font-family:var(--mono)}
+.gobtn{min-width:96px; min-height:36px; border:2px solid var(--keycap); background:var(--keycap);
+  color:#f4efe4; font-weight:700; letter-spacing:.22em; text-indent:.22em}
+.gobtn:hover{filter:brightness(1.1)}
+.gobtn:active{transform:translateY(1px)}
+.result{margin-top:10px; border:1px dashed var(--line-hard); background:var(--paper);
+  padding:10px 12px; font-family:var(--mono); font-size:var(--fs-4); word-break:break-all;
+  min-height:56px; color:var(--ink)}
+.result .ok{color:var(--green-dim); font-size:var(--fs-5); display:block; margin-bottom:4px}
+[data-theme="night"] .result .ok{color:var(--green)}
+.result .err{color:var(--keycap)}
+
+.status{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; color:var(--ink-soft); margin-top:12px}
+.status b{color:var(--green-dim); font-weight:700}
+[data-theme="night"] .status b{color:var(--green)}
+
+.help{font-size:var(--fs-5); color:var(--ink-soft); margin-top:12px; letter-spacing:.04em; line-height:1.8}
+
+.toast{position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(16px);
+  background:var(--ink); color:var(--paper); font-size:var(--fs-4); letter-spacing:.2em;
+  padding:10px 20px; opacity:0; pointer-events:none; transition:.22s; z-index:60}
+[data-theme="night"] .toast{color:#121a15}
+.toast.show{opacity:1; transform:translateX(-50%)}
+
+footer{margin-top:26px; text-align:center; font-size:var(--fs-5); color:var(--ink-soft); letter-spacing:.3em}
+footer .rule{display:inline-block; width:90px; height:1px; background:var(--line-hard);
+  vertical-align:middle; margin:0 14px}
+
+@media (max-width:860px){ .grid{grid-template-columns:1fr} }
+@media (max-width:480px){
+  .wrap{padding:14px 12px 40px}
+  .badge{width:44px; height:44px}
+  .ttl h1{font-size:23px}
+  textarea{min-height:110px}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none !important; transition:none !important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="badge" aria-hidden="true">
+    <svg viewBox="0 0 54 54">
+      <rect x="4" y="16" width="46" height="22" fill="none" stroke="var(--steel)" stroke-width="2"/>
+      <circle cx="12" cy="22" r="1.8" fill="var(--ink)"/><circle cx="12" cy="27" r="1.8" fill="none" stroke="var(--ink)" stroke-width="1"/><circle cx="12" cy="32" r="1.8" fill="var(--ink)"/>
+      <circle cx="19" cy="22" r="1.8" fill="none" stroke="var(--ink)" stroke-width="1"/><circle cx="19" cy="27" r="1.8" fill="var(--ink)"/><circle cx="19" cy="32" r="1.8" fill="none" stroke="var(--ink)" stroke-width="1"/>
+      <path d="M30 22 h14 M30 27 h10 M30 32 h13" stroke="var(--green-dim)" stroke-width="1.6"/>
+      <rect x="4" y="41" width="46" height="8" fill="var(--greige)"/>
+      <path d="M8 8 h38" stroke="var(--keycap)" stroke-width="3"/>
+    </svg>
+  </div>
+  <div class="ttl">
+    <h1>释码局 · 乱码侦探</h1>
+    <div class="en">Decode — Teletype Cipher Desk</div>
+    <div class="sub">1970 电传机房 · 字节重回磁芯 · 九种编码往返扫描 · 全部本地译码零上传</div>
+  </div>
+  <div class="headright">
+    <button class="mechbtn" id="btnHelp">规 程</button>
+    <button class="mechbtn" id="btnTheme">夜 班</button>
+  </div>
+</header>
+
+<div class="grid">
+
+  <section class="panel" aria-label="输入">
+    <div class="phead"><h2>来 报 纸 带</h2><span class="tag">Input Tape</span></div>
+    <div class="pbody">
+      <textarea id="vin" placeholder="把乱码贴进来——例如：鎴戠殑涓枃 / ä½ å¥½ / РџСЂРѕРІРµСЂРєа" spellcheck="false"></textarea>
+      <div class="tape" id="tape">孔位待穿……</div>
+      <div class="samples">
+        <button data-s="绯荤粺璁惧畾">GBK 误读族</button>
+        <button data-s="Ã©lÃ¨ve franÃ§ais">CP1252 族</button>
+        <button data-s="Ã¤Â¸Â­Ã¦â€“â€¡Ã¦Â¨â„¢Ã©Â¡Å’">双重乱码</button>
+        <button data-s="РџСЂРѕРІРµСЂРєР°">KOI/1251 族</button>
+        <button data-s="ÄãºÃ">不可逆教学例</button>
+      </div>
+      <div class="help" id="buildStat">磁芯表装配中……</div>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="译码结果">
+    <div class="phead"><h2>译 码 台</h2><span class="tag">Output CRT</span></div>
+    <div class="pbody">
+      <div class="crt" id="crt" aria-live="polite">
+        <span class="dim">// 自动侦测：贴入乱码后按「全盘扫描」</span>
+      </div>
+      <div class="mrow" style="margin-top:14px">
+        <select id="srcSel" aria-label="源编码（按此编码重新写出）"></select>
+        <span class="x">×</span>
+        <select id="dstSel" aria-label="目标编码（按此编码解读字节）"></select>
+        <select id="rSel" aria-label="轮数">
+          <option value="1" selected>一轮</option>
+          <option value="2">两轮</option>
+        </select>
+        <button class="gobtn" id="btnGo">手 动</button>
+      </div>
+      <div class="result" id="mresult"><span class="dim" style="font-size:11.5px">手动译码结果落在此处。</span></div>
+      <div class="status" id="stat">待报。</div>
+    </div>
+  </section>
+</div>
+
+<footer><span class="rule"></span>TELEX · CORE · DECODED<span class="rule"></span></footer>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<div class="veil" id="veilHelp" role="dialog" aria-modal="true" style="position:fixed; inset:0; background:rgba(14,20,16,.66); display:none; align-items:center; justify-content:center; z-index:40; padding:20px">
+  <div class="panel" style="max-width:580px; width:100%; max-height:84vh; overflow:auto">
+    <div class="phead"><h2>局 规</h2><button class="mechbtn" id="btnHelpClose" style="margin-left:auto">合 上</button></div>
+    <div class="pbody">
+      <p><b>乱码是怎么来的：</b>一份字节流被「按错误的编码」解码了。比如 UTF-8 写的中文被按 GBK 读出「鎴戠殑」，或被按 CP1252 读出「ä½ å¥½」。</p>
+      <p><b>怎么修回来：</b>把乱码字符串按「当初误读它的那个编码」重新写出字节，再按「真正的编码」解读。本局把这两步做成 src × dst 扫描：九种候选编码两两组合（含两轮深挖），按可读性评分排序给出候选。</p>
+      <p><b>评分口径：</b>替换符（U+FFFD）与控制字符重罚，正常文字（中文/日文/韩文/西里尔/拉丁/ASCII/常用标点）得分；另按「目标是否 UTF-8 / 源是否单字节编码」等先验加权。与输入完全相同的恒等结果不参评。</p>
+      <p><b>须知：</b>GB18030/Shift_JIS/Big5 这类双字节编码在宽容读取时常把尾字节吃掉，strict 修复未必能完整还原——凡能完整解码的候选本局如实列出，还原不出的一律不编造。</p>
+      <p><b>磁芯表：</b>浏览器没有 GBK 等编码的「写出」能力，本局开机时用只读解码表反向枚举字节序列，现造一份写出表（约十万次试解），全程本地完成。</p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==================== 纯函数区 ==================== */
+const CANDS = ['utf-8', 'gbk', 'big5', 'shift_jis', 'euc-kr', 'koi8-r', 'cp1251', 'cp1252', 'latin1'];
+const SINGLE = new Set(['cp1252', 'latin1', 'cp1251', 'koi8-r']);
+const CJKSRC = new Set(['gbk', 'big5', 'shift_jis', 'euc-kr']);
+
+function classify(ch){
+  const o = ch.codePointAt(0);
+  if (ch === '\uFFFD') return 'repl';
+  if ((o >= 0x20 && o <= 0x7e) || ch === '\t' || ch === '\n' || ch === '\r') return 'ascii';
+  if ((o >= 0x4e00 && o <= 0x9fff) || (o >= 0x3400 && o <= 0x4dbf)) return 'cjk';
+  if ((o >= 0x3040 && o <= 0x30ff) || (o >= 0x31f0 && o <= 0x31ff)) return 'kana';
+  if (o >= 0xac00 && o <= 0xd7af) return 'hangul';
+  if (o >= 0x0400 && o <= 0x04ff) return 'cyr';
+  if ((o >= 0x00c0 && o <= 0x024f) || '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ'.includes(ch)) return 'latin';
+  if ((o >= 0x3000 && o <= 0x303f) || '，。！？：；「」『』（）、'.includes(ch)) return 'punct';
+  if ((o >= 0x00 && o <= 0x1f) || (o >= 0x7f && o <= 0x9f)) return 'ctrl';
+  return 'other';
+}
+function score(s){
+  const chars = [...s];
+  const n = chars.length || 1;
+  const counts = {};
+  for (const ch of chars){
+    const c = classify(ch);
+    counts[c] = (counts[c] || 0) + 1;
+  }
+  const repl = counts.repl || 0, ctrl = counts.ctrl || 0;
+  const good = (counts.ascii || 0) + (counts.cjk || 0) + (counts.kana || 0) +
+               (counts.hangul || 0) + (counts.cyr || 0) + (counts.latin || 0) + (counts.punct || 0);
+  const other = counts.other || 0;
+  const sc = 100.0 * good / n - 30.0 * repl / n - 40.0 * ctrl / n - 10.0 * other / n;
+  return {
+    score: Math.round(sc * 100) / 100,
+    counts, hasRepl: repl > 0,
+    verdict: (repl === 0 && ctrl === 0 && sc >= 80) ? 'clean'
+           : (repl === 0 && sc >= 40) ? 'suspect' : 'bad'
+  };
+}
+function prior(src, dst){
+  let p = 0;
+  if (dst === 'utf-8') p += 8;
+  if (SINGLE.has(src)) p += 4;
+  if (CJKSRC.has(dst)) p -= 6;
+  if (src === 'utf-8') p -= 4;
+  return p;
+}
+function utf8Hex(s, limit = 512){
+  const b = new TextEncoder().encode(s).slice(0, limit);
+  return Array.from(b, x => x.toString(16).padStart(2, '0')).join(' ');
+}
+function utf8Len(s){ return new TextEncoder().encode(s).length; }
+/* ==================== 纯函数区终 ==================== */
+
+const $ = id => document.getElementById(id);
+
+/* ---- 编码写出：utf-8 用 TextEncoder；其余用开机构建的逆表 ---- */
+const tables = {};        // enc -> Map(char -> Uint8Array)
+const decoders = {};      // enc -> TextDecoder(fatal)
+for (const enc of CANDS){
+  if (enc !== 'utf-8') decoders[enc] = new TextDecoder(enc, { fatal: true });
+}
+function getDecoder(enc){
+  if (enc === 'utf-8') return new TextDecoder('utf-8', { fatal: true });
+  if (!decoders[enc]) throw new Error('未装配编码 ' + enc);
+  return decoders[enc];
+}
+function encodeBy(enc, s){
+  if (enc === 'utf-8') return new TextEncoder().encode(s);
+  const t = tables[enc];
+  if (!t) throw new Error('磁芯表未装配：' + enc);
+  const chunks = [];
+  let bytes = [];
+  for (const ch of s){
+    const b = t.get(ch);
+    if (!b) throw new Error('编码 ' + enc + ' 缺字 U+' + ch.codePointAt(0).toString(16));
+    for (const x of b) bytes.push(x);
+    if (bytes.length > 8192){ chunks.push(new Uint8Array(bytes)); bytes = []; }
+  }
+  chunks.push(new Uint8Array(bytes));
+  let total = 0;
+  for (const c of chunks) total += c.length;
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks){ out.set(c, off); off += c.length; }
+  return out;
+}
+function oneRound(m, src, dst){
+  const bytes = encodeBy(src, m);
+  return getDecoder(dst).decode(bytes);
+}
+function chain(m, src, dst, rounds){
+  let s = m;
+  for (let i = 0; i < rounds; i++) s = oneRound(s, src, dst);
+  return s;
+}
+function scan(m, rounds){
+  const ranked = [];
+  for (let si = 0; si < CANDS.length; si++){
+    const src = CANDS[si];
+    if (src !== 'utf-8' && !tables[src]) continue;   // 表未装配跳过
+    for (let di = 0; di < CANDS.length; di++){
+      const dst = CANDS[di];
+      if (src === dst) continue;
+      let out;
+      try {
+        let s = m;
+        for (let i = 0; i < rounds; i++){
+          const next = oneRound(s, src, dst);
+          if (next === m) break;   // 链转回原样：上一轮已是修复完成态，停住不再计入
+          s = next;
+        }
+        out = s;
+      } catch (e) { continue; }
+      if (out === m) continue;
+      const st = score(out);
+      if (st.hasRepl || (st.counts.ctrl || 0) > 0) continue;
+      ranked.push({
+        src, dst, out,
+        score: st.score,
+        rank: Math.round((st.score + prior(src, dst)) * 100) / 100,
+        _si: si, _di: di
+      });
+    }
+  }
+  ranked.sort((a, b) => (b.rank - a.rank) || (a._si - b._si) || (a._di - b._di));
+  return ranked.slice(0, 3);
+}
+
+/* ---- 逆表后台装配 ---- */
+function buildTable(enc){
+  const dec = new TextDecoder(enc, { fatal: true });
+  const t = new Map();
+  const put = bytes => {   // bytes: Uint8Array（decode 只收 TypedArray，普通数组必抛）
+    try {
+      const ch = dec.decode(bytes);
+      if (ch.length === 1 && ch !== '\uFFFD' && !t.has(ch)) t.set(ch, bytes.slice());
+    } catch (e) { /* 未定义序列跳过 */ }
+  };
+  for (let b = 0; b < 128; b++) put(Uint8Array.of(b));
+  for (let hi = 0x81; hi <= 0xFE; hi++)
+    for (let lo = 0x40; lo <= 0xFE; lo++){
+      if (lo === 0x7F) continue;
+      put(Uint8Array.of(hi, lo));
+    }
+  for (let b = 0x80; b < 0x100; b++) put(Uint8Array.of(b));   // 单字节高区（latin 族半角片假名等）
+  return t;
+}
+const CJK_BUILD = ['gbk', 'big5', 'shift_jis', 'euc-kr'];
+function bootTables(){
+  for (const enc of ['cp1252', 'latin1', 'cp1251', 'koi8-r']){
+    tables[enc] = buildTable(enc);
+  }
+  updateBuildStat();
+  let i = 0;
+  const step = () => {
+    const t0 = performance.now();
+    while (i < CJK_BUILD.length && performance.now() - t0 < 40){
+      tables[CJK_BUILD[i]] = buildTable(CJK_BUILD[i]);
+      i++;
+    }
+    updateBuildStat();
+    if (i < CJK_BUILD.length) setTimeout(step, 0);
+    else { updateBuildStat(); if ($('vin').value.trim()) run(); }
+  };
+  setTimeout(step, 0);
+}
+function builtCount(){
+  return CANDS.filter(e => e === 'utf-8' || tables[e]).length;
+}
+function updateBuildStat(){
+  const n = builtCount();
+  $('buildStat').innerHTML = n >= CANDS.length
+    ? '磁芯表九路全部装配完毕（含 GBK/Big5/Shift_JIS/EUC-KR 反向写出表）。'
+    : `磁芯表装配中 <b>${n}/9</b> 路——单字节编码已就绪，CJK 写出表后台枚举中，不影响西文族修复。`;
+}
+
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 1500);
+}
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderTape(){
+  const s = $('vin').value;
+  if (!s){
+    $('tape').textContent = '孔位待穿……';
+    return;
+  }
+  const chars = [...s].slice(0, 40);
+  const lines = chars.map(ch => {
+    const b = utf8Hex(ch).split(' ');
+    const u = 'U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+    return `${u} ${b.join(' ')}`;
+  });
+  const total = utf8Len(s);
+  $('tape').innerHTML = `<b>${esc([...s].length)}</b> 字 · <b>${total}</b> 字节 UTF-8 —— 前 ${Math.min(40, [...s].length)} 字孔位：\n` +
+    esc(lines.join('\n'));
+}
+
+function renderScan(){
+  const m = $('vin').value;
+  const crt = $('crt');
+  if (!m.trim()){
+    crt.innerHTML = '<span class="dim">// 自动侦测：贴入乱码后按「全盘扫描」</span>';
+    $('stat').textContent = '待报。';
+    return;
+  }
+  const rounds = +$('rSel').value;
+  const ranked = scan(m, rounds);
+  let notice = '';
+  if (score(m).verdict === 'clean'){
+    notice = '<span class="dim">// 来报本身已是可读文本——下列候选多为转码噪声，如确需转码请用手动模式</span>\n';
+  }
+  if (!ranked.length){
+    crt.innerHTML = '<span class="warn">九路组合无一能完整解读——双字节宽读常吃尾字节，属不可完全还原的损件。可试手动换轮数。</span>';
+    $('stat').textContent = '无候选。';
+    return;
+  }
+  crt.innerHTML = notice + ranked.map((r, i) => {
+    const head = `<span class="pair">${esc(r.src)} × ${esc(r.dst)}${rounds > 1 ? ' ×' + rounds + '轮' : ''}</span>`;
+    return `<button class="cand${i === 0 ? ' best' : ''}" data-out="${esc(r.out)}" data-tag="${esc(r.src + ' → ' + r.dst)}">` +
+      `<span class="rk">${r.rank.toFixed(1)}</span>${head}\n${esc(r.out.length > 120 ? r.out.slice(0, 120) + '…' : r.out)}</button>`;
+  }).join('\n');
+  $('stat').innerHTML = `全盘扫描完毕：<b>${ranked.length}</b> 路候选上榜，首推 ${esc(ranked[0].src)} × ${esc(ranked[0].dst)}。点击任一行誊取。`;
+}
+$('crt').addEventListener('click', e => {
+  const b = e.target.closest('.cand');
+  if (!b) return;
+  const s = b.dataset.out;
+  const done = ok => toast(ok ? '已誊取译码文本' : '誊取未成——手选复制吧');
+  if (navigator.clipboard && navigator.clipboard.writeText)
+    navigator.clipboard.writeText(s).then(() => done(true), () => done(fallbackCopy(s)));
+  else done(fallbackCopy(s));
+});
+function fallbackCopy(s){
+  const ta = document.createElement('textarea');
+  ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  ta.remove();
+  return ok;
+}
+
+let runT = null;
+function run(){
+  clearTimeout(runT);
+  runT = setTimeout(() => { renderTape(); renderScan(); }, 160);
+}
+$('vin').addEventListener('input', run);
+$('rSel').addEventListener('change', run);
+
+$('btnGo').addEventListener('click', () => {
+  const m = $('vin').value;
+  if (!m.trim()){ toast('纸带空着'); return; }
+  const src = $('srcSel').value, dst = $('dstSel').value, rounds = +$('rSel').value;
+  let out;
+  try {
+    out = chain(m, src, dst, rounds);
+  } catch (err){
+    $('mresult').innerHTML = `<span class="err">${esc(err.message || err)}</span>`;
+    return;
+  }
+  $('mresult').innerHTML = `<span class="ok">${esc(src)} × ${esc(dst)} × ${rounds}轮 —— ${esc(score(out).verdict)}（${esc(out.length)} 字）点下方誊取：</span>` +
+    `<button class="mechbtn" id="btnCopyOut" style="margin-bottom:6px">誊 取</button>\n${esc(out)}`;
+  $('btnCopyOut').addEventListener('click', () => {
+    const done = ok => toast(ok ? '已誊取' : '誊取未成');
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(out).then(() => done(true), () => done(fallbackCopy(out)));
+    else done(fallbackCopy(out));
+  });
+});
+
+document.querySelectorAll('.samples button').forEach(b => {
+  b.addEventListener('click', () => {
+    $('vin').value = b.dataset.s;
+    run();
+  });
+});
+
+(function fillSel(){
+  let html = '';
+  for (const c of CANDS) html += `<option value="${c}">${c}${c === 'latin1' ? '（=CP1252）' : ''}</option>`;
+  $('srcSel').innerHTML = html;
+  $('dstSel').innerHTML = html;
+  $('srcSel').value = 'gbk';
+  $('dstSel').value = 'utf-8';
+})();
+
+$('btnHelp').addEventListener('click', () => { $('veilHelp').style.display = 'flex'; $('btnHelpClose').focus(); });
+$('btnHelpClose').addEventListener('click', () => { $('veilHelp').style.display = 'none'; });
+$('veilHelp').addEventListener('click', e => { if (e.target === $('veilHelp')) $('veilHelp').style.display = 'none'; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('veilHelp').style.display = 'none'; });
+$('btnTheme').addEventListener('click', () => {
+  const cur = document.documentElement.dataset.theme;
+  const next = cur === 'day' ? 'night' : 'day';
+  document.documentElement.dataset.theme = next;
+  $('btnTheme').textContent = next === 'day' ? '夜 班' : '日 班';
+});
+
+bootTables();
+window.__rig = {
+  CANDS, classify, score, prior, utf8Hex, utf8Len,
+  oneRound, chain, scan, encodeBy,
+  tables: () => tables,
+  state: () => ({ built: builtCount() })
+};
+</script>
+</body>
+</html>
