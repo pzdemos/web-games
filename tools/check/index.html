@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="day">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>验讫台 · 编号校验 VERIFICAT</title>
+<style>
+:root{
+  --paper:#f6f5f2; --panel:#fdfdfb; --ink:#1a1a18; --dim:#77746f;
+  --line:#1a1a18; --soft:#e4e2dd;
+  --red:#eb0000; --red-d:#c40000;
+  --ok-bg:#1a1a18; --ok-tx:#f6f5f2;
+  --mono:'JetBrains Mono','SF Mono',Menlo,Consolas,monospace;
+  --sans:'Inter','Helvetica Neue','HarmonyOS Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+  --fs-1:clamp(28px,4.2vw,40px); --fs-2:17px; --fs-3:14px; --fs-4:12.5px; --fs-5:11px;
+}
+html[data-theme="night"]{
+  --paper:#14161c; --panel:#1b1e26; --ink:#eef0f4; --dim:#8b909c;
+  --line:#4a5062; --soft:#262b38;
+  --red:#ff2e2e; --red-d:#ff5c5c;
+  --ok-bg:#eef0f4; --ok-tx:#14161c;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);min-height:100vh;
+  transition:background .35s,color .35s;display:flex;flex-direction:column;align-items:center;
+  padding:0 16px 46px}
+.wrap{width:100%;max-width:880px}
+
+/* ---- 站牌横条 ---- */
+header{background:var(--red);color:#fff;display:flex;align-items:center;gap:16px;
+  padding:14px 22px;margin:0 -16px 22px}
+.logo{width:44px;height:44px;background:#fff;color:var(--red);display:flex;align-items:center;justify-content:center;
+  font-weight:900;font-size:24px;flex:none;letter-spacing:-.02em}
+h1{font-size:var(--fs-1);font-weight:800;letter-spacing:.02em;line-height:1.1}
+.sub{font-family:var(--mono);font-size:var(--fs-5);letter-spacing:.28em;opacity:.92;margin-top:4px}
+.clock{width:74px;height:74px;flex:none;position:relative}
+.clock svg{width:100%;height:100%;display:block}
+
+/* ---- 输入 ---- */
+.inrow{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+#vin{flex:1;min-width:0;font-family:var(--mono);font-size:20px;letter-spacing:.06em;
+  border:3px solid var(--line);background:var(--panel);color:var(--ink);padding:12px 14px}
+#vin:focus{outline:3px solid var(--red);outline-offset:1px}
+#btnGo{border:3px solid var(--line);background:var(--red);color:#fff;font-weight:800;font-size:var(--fs-2);
+  letter-spacing:.12em;padding:0 26px;cursor:pointer}
+#btnGo:active{transform:translate(1px,1px)}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.kinds{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.kind{font-family:var(--mono);font-size:var(--fs-4);border:2px solid var(--line);background:var(--panel);
+  color:var(--dim);padding:6px 12px;cursor:pointer}
+.kind.on{background:var(--ink);color:var(--paper);font-weight:700}
+.samples{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.samples button{font-family:var(--mono);font-size:var(--fs-5);border:1.5px solid var(--soft);background:var(--panel);
+  color:var(--dim);padding:5px 10px;cursor:pointer}
+.samples button:hover{border-color:var(--red);color:var(--red)}
+
+/* ---- 翻板牌 ---- */
+.flapboard{margin-top:22px;border:4px solid var(--line);background:var(--panel);padding:16px}
+.flaprow{display:flex;flex-wrap:wrap;gap:6px}
+.flap{position:relative;width:44px;height:62px;background:var(--panel);border:2px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:26px;
+  transition:background .12s,color .12s;overflow:hidden}
+.flap::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--line);opacity:.55}
+.flap.bad{background:var(--red);color:#fff}
+.flap.blank{opacity:.35}
+.flap.spin{animation:flipin .16s ease both}
+@keyframes flipin{0%{transform:rotateX(-92deg);opacity:.2}100%{transform:rotateX(0)}}
+.flapnote{font-size:var(--fs-5);color:var(--dim);margin-top:10px;font-family:var(--mono)}
+
+/* ---- 结论与解析 ---- */
+.verdict{display:flex;align-items:center;gap:18px;margin-top:20px;flex-wrap:wrap}
+.stamp{border:4px solid var(--ok-bg);color:var(--ok-bg);font-weight:900;font-size:24px;letter-spacing:.14em;
+  padding:10px 22px;position:relative;transform:rotate(-3deg);opacity:0}
+.stamp.show{animation:stampin .28s cubic-bezier(.2,1.4,.4,1) both}
+.stamp.bad{border-color:var(--red);color:var(--red)}
+@keyframes stampin{0%{transform:rotate(-14deg) scale(2.2);opacity:0}100%{transform:rotate(-3deg) scale(1);opacity:1}}
+.analysis{flex:1;min-width:260px;font-size:var(--fs-3);line-height:1.9;color:var(--dim)}
+.analysis b{color:var(--ink);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chip{border:2px solid var(--soft);background:var(--panel);padding:6px 12px;font-size:var(--fs-4)}
+.chip b{font-family:var(--mono)}
+
+/* ---- 过程表 ---- */
+.proc{margin-top:22px;border:3px solid var(--line);background:var(--panel);padding:14px 16px;overflow-x:auto}
+.proc h3,.extra h3{font-size:var(--fs-4);letter-spacing:.22em;color:var(--dim);margin-bottom:10px}
+table{border-collapse:collapse;font-family:var(--mono);font-size:var(--fs-3);font-variant-numeric:tabular-nums;width:100%}
+th{border-bottom:2px solid var(--line);text-align:left;padding:4px 12px 6px 0;color:var(--dim);font-weight:600;white-space:nowrap}
+td{padding:3px 12px 3px 0;border-bottom:1px solid var(--soft);white-space:nowrap}
+td.pos{color:var(--dim)} tr.sumrow td{border-top:2px solid var(--line);font-weight:700;color:var(--ink)}
+td.mod{color:var(--red);font-weight:700}
+
+/* ---- 推算与对调 ---- */
+.extra{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.box{border:3px solid var(--line);background:var(--panel);padding:14px 16px}
+.box p{font-size:var(--fs-4);color:var(--dim);line-height:1.8}
+.box .big{font-family:var(--mono);font-size:26px;font-weight:700;margin-top:6px;letter-spacing:.1em}
+.box .big em{color:var(--red);font-style:normal}
+.translist{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tpair{font-family:var(--mono);font-size:var(--fs-4);border:1.5px solid var(--soft);padding:3px 8px;color:var(--dim)}
+.tpair b{color:var(--red)}
+
+/* ---- 杂项 ---- */
+.tools{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.tools button{border:2px solid var(--line);background:var(--panel);color:var(--ink);font-size:var(--fs-4);
+  padding:8px 14px;cursor:pointer;font-weight:600}
+.tools button:hover{background:var(--yellow,#f2c94c);background:var(--soft)}
+.lightrow{display:flex;gap:8px;margin-left:auto}
+#btnLight,#btnHelp{background:rgba(0,0,0,.22);color:#fff;border:2px solid rgba(255,255,255,.55);
+  font-family:var(--mono);font-size:var(--fs-5);padding:7px 12px;cursor:pointer}
+.veil{position:fixed;inset:0;background:rgba(10,11,14,.62);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.veil.show{display:flex}
+.poster{background:var(--panel);border:4px solid var(--line);max-width:440px;width:100%;padding:24px}
+.poster h2{font-size:22px;font-weight:800;margin-bottom:4px}
+.poster .en{font-family:var(--mono);font-size:var(--fs-5);letter-spacing:.26em;color:var(--dim);margin-bottom:14px}
+.help-body{font-size:var(--fs-4);line-height:1.95;color:var(--dim)}
+.help-body strong{color:var(--ink)}
+.poster .acts{display:flex;gap:10px;margin-top:16px}
+.poster .acts button{flex:1;border:3px solid var(--line);background:var(--red);color:#fff;font-weight:800;padding:10px;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(14px);background:var(--ink);color:var(--paper);
+  padding:10px 20px;font-size:var(--fs-4);opacity:0;pointer-events:none;transition:all .25s;z-index:60}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+footer{font-family:var(--mono);font-size:var(--fs-5);letter-spacing:.3em;color:var(--dim);margin-top:26px;text-align:center}
+
+@media(max-width:700px){
+  header{padding:12px 14px;margin:0 -16px 16px;gap:10px;flex-wrap:nowrap}
+  h1{font-size:22px;letter-spacing:0}
+  .sub{letter-spacing:.14em;font-size:10px}
+  .lightrow{flex-direction:column;gap:4px}
+  .lightrow button{padding:4px 8px;font-size:10px;white-space:nowrap}
+  .clock{width:46px;height:46px}
+  .flap{width:34px;height:50px;font-size:20px}
+  .extra{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap" style="position:relative">
+  <header>
+    <div class="logo">验</div>
+    <div>
+      <h1>验讫台 · 编号校验</h1>
+      <div class="sub">VERIFICAT · ZUERICH HAUPTBAHNHOF</div>
+    </div>
+    <div class="lightrow">
+      <button id="btnLight">夜班 NACHT</button>
+      <button id="btnHelp">规程 REGELS</button>
+    </div>
+    <div class="clock" aria-hidden="true"><svg id="clockSvg" viewBox="0 0 100 100"></svg></div>
+  </header>
+
+  <div class="inrow">
+    <input id="vin" placeholder="贴入卡号 / ISBN / 身份证 / IBAN / 信用代码…" autocomplete="off" spellcheck="false">
+    <button id="btnGo">验 讫</button>
+  </div>
+  <div class="kinds" id="kinds"></div>
+  <div class="samples" id="samples"></div>
+
+  <div class="flapboard">
+    <div class="flaprow" id="flaps"></div>
+    <div class="flapnote" id="flapnote">// 翻板牌：等一位号码进场——校验在检票口内完成</div>
+  </div>
+
+  <div class="verdict" id="verdict" style="display:none">
+    <div class="stamp" id="stamp">GÜLTIG</div>
+    <div class="analysis" id="analysis"></div>
+  </div>
+
+  <div class="proc" id="proc" style="display:none">
+    <h3>检读过程 · PRÜFPROTOKOLL</h3>
+    <table><thead><tr id="prochead"></tr></thead><tbody id="procbody"></tbody></table>
+  </div>
+
+  <div class="extra" id="extra" style="display:none">
+    <div class="box">
+      <h3>校验位推算 · PRÜFZIFFER</h3>
+      <p id="calcText"></p>
+      <div class="big" id="calcOut"></div>
+    </div>
+    <div class="box">
+      <h3>对调检测 · TAUSCHTEST</h3>
+      <p id="transText"></p>
+      <div class="translist" id="transList"></div>
+    </div>
+  </div>
+
+  <div class="tools" id="tools" style="display:none">
+    <button id="btnCopy">复制分组格式</button>
+    <button id="btnCopyRaw">复制原码</button>
+  </div>
+
+  <footer>KONTROLLE · BITTE VORZEIGEN</footer>
+</div>
+
+<div class="veil" id="veilHelp">
+  <div class="poster">
+    <h2>规程</h2>
+    <div class="en">REGELS · WIE ES FUNKTIONIERT</div>
+    <div class="help-body">
+      <strong>贴</strong>——卡号/ISBN/EAN/身份证/IBAN/统一社会信用代码，空格横线随意，自动识别类型。<br>
+      <strong>翻</strong>——翻板牌逐位进场，站牌翻出号码；不合法的相关位染红。<br>
+      <strong>读</strong>——检读过程表逐位展示数字×权重=位积与总和模数。<br>
+      <strong>推</strong>——抄漏末位？校验位推算给出该写的末位。<br>
+      <strong>调</strong>——对调检测：哪些相邻对调无法被校验位发现，如实相告。<br>
+      <strong>析</strong>——卡 BIN 发卡网络、EAN 前缀产地、身份证省籍生日性别、IBAN 国别，一并读出。
+    </div>
+    <div class="acts"><button id="btnHelpClose">明白了</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==================== 纯函数区 ==================== */
+// ---- Luhn ----
+function luhnCheck(s){
+  if (!/^\d{2,}$/.test(s)) return { ok:false };
+  const ds = s.split('').map(Number);
+  let total = 0;
+  for (let i = ds.length - 1, j = 0; i >= 0; i--, j++){
+    let d = ds[i];
+    if (j % 2 === 1){ d *= 2; if (d > 9) d -= 9; }
+    total += d;
+  }
+  return { ok: total % 10 === 0, total };
+}
+// ---- ISBN-10 ----
+function isbn10Check(s){
+  s = s.replace(/[-\s]/g, '').toUpperCase();
+  if (!/^\d{9}[\dX]$/.test(s)) return { ok:false };
+  let total = 0;
+  for (let i = 0; i < 10; i++){
+    const d = s[i] === 'X' ? 10 : +s[i];
+    total += d * (10 - i);
+  }
+  return { ok: total % 11 === 0, total };
+}
+// ---- ISBN-13 / EAN（统一 mod10 权重 1/3）----
+function mod13Check(s){
+  s = s.replace(/[-\s]/g, '');
+  if (!/^\d+$/.test(s) || (s.length !== 13 && s.length !== 8)) return { ok:false };
+  let total = 0;
+  // EAN-13 最左位权重 1；EAN-8 相位相反（最左位权重 3）
+  for (let i = 0; i < s.length; i++){
+    const w = s.length === 13 ? (i % 2 === 0 ? 1 : 3) : (i % 2 === 0 ? 3 : 1);
+    total += +s[i] * w;
+  }
+  return { ok: total % 10 === 0, total };
+}
+// ---- 身份证 ----
+const ID_W = [7,9,10,5,8,4,2,1,6,3,7,9,10,5,8,4,2];
+const ID_C = '10X98765432';
+const PROV = {11:'北京',12:'天津',13:'河北',14:'山西',15:'内蒙古',21:'辽宁',22:'吉林',23:'黑龙江',
+  31:'上海',32:'江苏',33:'浙江',34:'安徽',35:'福建',36:'江西',37:'山东',
+  41:'河南',42:'湖北',43:'湖南',44:'广东',45:'广西',46:'海南',
+  50:'重庆',51:'四川',52:'贵州',53:'云南',54:'西藏',
+  61:'陕西',62:'甘肃',63:'青海',64:'宁夏',65:'新疆',71:'台湾',81:'香港',82:'澳门'};
+function idcardCheck(s){
+  s = s.toUpperCase().replace(/\s/g, '');
+  if (!/^\d{17}[\dX]$/.test(s)) return { ok:false, why:'长度 18：前 17 位数字，末位数字或 X' };
+  if (!PROV[+s.slice(0,2)]) return { ok:false, why:'省级区划 ' + s.slice(0,2) + ' 不存在' };
+  const y = +s.slice(6,10), m = +s.slice(10,12), d = +s.slice(12,14);
+  const dt = new Date(y, m - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d)
+    return { ok:false, why:'出生日期 ' + y + '-' + m + '-' + d + ' 不存在' };
+  let total = 0;
+  for (let i = 0; i < 17; i++) total += +s[i] * ID_W[i];
+  const want = ID_C[total % 11];
+  return { ok: s[17] === want, total, mod: total % 11, want,
+    why: s[17] === want ? null : '校验码应为 ' + want + '，实测 ' + s[17] };
+}
+// ---- IBAN ----
+const IBAN_LEN = {DE:22,NL:18,GB:22,FR:27,IT:27,ES:24,AT:20,CH:21,BE:16,LU:20,
+  SE:24,NO:15,DK:18,FI:18,PL:28,PT:25,IE:22,GR:27,CZ:24,HU:28};
+function ibanCheck(s){
+  s = s.replace(/[\s-]/g, '').toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]+$/.test(s)) return { ok:false, why:'须以两位国家码+两位校验数字开头' };
+  const cc = s.slice(0,2);
+  if (!IBAN_LEN[cc]) return { ok:false, why:'国家码 ' + cc + ' 暂未收录' };
+  if (s.length !== IBAN_LEN[cc])
+    return { ok:false, why:cc + ' 国 IBAN 应为 ' + IBAN_LEN[cc] + ' 位，当前 ' + s.length + ' 位' };
+  const num = [...(s.slice(4) + s.slice(0,4))].map(c => parseInt(c, 36)).join('');
+  const r = BigInt(num) % 97n;
+  return { ok: r === 1n, remainder: Number(r) };
+}
+// ---- 统一社会信用代码 ----
+const USCC_C = '0123456789ABCDEFGHJKLMNPQRTUWXY';
+const USCC_W = [1,3,9,27,19,26,16,17,20,29,25,13,8,24,10,30,28];
+function usccCheck(s){
+  s = s.toUpperCase().replace(/\s/g, '');
+  if (s.length !== 18) return { ok:false, why:'长度须 18 位' };
+  let total = 0;
+  for (let i = 0; i < 17; i++){
+    const v = USCC_C.indexOf(s[i]);
+    if (v < 0) return { ok:false, why:'第 ' + (i+1) + ' 位字符 ' + s[i] + ' 不在字符集（无 I O S V Z）' };
+    total += v * USCC_W[i];
+  }
+  const want = USCC_C[total % 31];
+  return { ok: s[17] === want, total, mod: total % 31, want,
+    why: s[17] === want ? null : '校验字符应为 ' + want + '，实测 ' + s[17] };
+}
+// ---- 结构解析 ----
+function luhnStructure(s){
+  let network = '未识别发卡网络';
+  if (/^(34|37)/.test(s)) network = 'American Express';
+  else if (/^4/.test(s)) network = 'Visa';
+  else if (/^(5[1-5]|2[2-7])/.test(s)) network = 'Mastercard';
+  else if (/^(6011|65)/.test(s)) network = 'Discover';
+  else if (/^62/.test(s)) network = '银联 UnionPay';
+  else if (/^(30|36|38)/.test(s)) network = 'Diners Club';
+  else if (/^35/.test(s)) network = 'JCB';
+  const grouped = /^3[47]/.test(s) ? [s.slice(0,4), s.slice(4,10), s.slice(10)].join('-')
+    : s.replace(/(.{4})/g, '$1-').replace(/-$/, '');
+  return { network, grouped };
+}
+const EAN_TBL = [[0,19,'美国/加拿大'],[30,39,'美国'],[450,459,'日本'],[50,59,'英国'],[60,99,'美国/加拿大'],
+  [300,379,'法国'],[400,440,'德国'],[460,469,'俄罗斯'],[471,'台湾'],[489,'香港'],[490,499,'日本'],
+  [500,509,'英国'],[539,'爱尔兰'],[540,549,'比利时/卢森堡'],[560,'葡萄牙'],[570,579,'丹麦'],
+  [590,'波兰'],[599,'匈牙利'],[600,601,'南非'],[640,649,'芬兰'],[690,699,'中国大陆'],
+  [700,709,'挪威'],[729,'以色列'],[730,739,'瑞典'],[750,'墨西哥'],[760,769,'瑞士'],
+  [770,771,'哥伦比亚'],[780,'智利'],[789,790,'巴西'],[800,839,'意大利'],[840,849,'西班牙'],
+  [858,'斯洛伐克'],[859,'捷克'],[870,879,'荷兰'],[880,'韩国'],[885,'泰国'],[888,'新加坡'],
+  [890,'印度'],[893,'越南'],[900,919,'奥地利'],[930,939,'澳大利亚'],[940,949,'新西兰'],
+  [955,'马来西亚'],[958,'澳门'],[977,'ISSN 连续出版物'],[978,979,'ISBN 图书'],[982,'IMPI 曲目']];
+function eanStructure(s){
+  if (s.length === 8) return { origin:'EAN-8 短码', pfx:s.slice(0,2) };
+  const p = +s.slice(0,3);
+  for (const t of EAN_TBL){
+    if (t.length === 3){ if (p >= t[0] && p <= t[1]) return { origin:t[2], pfx:s.slice(0,3) }; }
+    else if (p === t[0]) return { origin:t[1], pfx:s.slice(0,3) };
+  }
+  return { origin:'未收录前缀', pfx:s.slice(0,3) };
+}
+function idcardStructure(s){
+  const y = +s.slice(6,10), m = +s.slice(10,12), d = +s.slice(12,14);
+  const sex = +s[16] % 2 === 1 ? '男' : '女';
+  let age = '?';
+  const bd = new Date(y, m - 1, d);
+  if (!isNaN(bd)){
+    const now = new Date();
+    age = Math.floor((now - bd) / 86400000 / 365.25);
+    if (age < 0) age = '?';
+  }
+  return { province: PROV[+s.slice(0,2)] || '?',
+    birth: y + '-' + String(m).padStart(2,'0') + '-' + String(d).padStart(2,'0'),
+    sex, age };
+}
+// ---- 校验位推算 ----
+function luhnCalc(prefix){
+  const p = prefix.replace(/\D/g, '');
+  const out = [];
+  for (let c = 0; c <= 9; c++) if (luhnCheck(p + c).ok) out.push(String(c));
+  return out;
+}
+function isbn10Calc(p9){
+  let t = 0;
+  for (let i = 0; i < 9; i++) t += +p9[i] * (10 - i);
+  const rem = (11 - t % 11) % 11;
+  return rem === 10 ? 'X' : String(rem);
+}
+function mod13Calc(pN){
+  let t = 0;
+  for (let i = 0; i < pN.length; i++){
+    const w = pN.length === 12 ? (i % 2 === 0 ? 1 : 3) : (i % 2 === 0 ? 3 : 1);
+    t += +pN[i] * w;
+  }
+  return String((10 - t % 10) % 10);
+}
+function idcardCalc(p17){
+  let t = 0;
+  for (let i = 0; i < 17; i++) t += +p17[i] * ID_W[i];
+  return ID_C[t % 11];
+}
+function usccCalc(p17){
+  let t = 0;
+  for (let i = 0; i < 17; i++) t += USCC_C.indexOf(p17[i].toUpperCase()) * USCC_W[i];
+  return USCC_C[t % 31];
+}
+function ibanCalc(cc, bban){
+  const num = [...(bban.toUpperCase() + cc + '00')].map(c => parseInt(c, 36)).join('');
+  return String(98n - BigInt(num) % 97n).padStart(2, '0');
+}
+// ---- 对调检测 ----
+function transpositions(kind, s){
+  const f = { luhn:luhnCheck, isbn10:isbn10Check, isbn13:mod13Check, ean:mod13Check,
+    idcard:idcardCheck, iban:ibanCheck, uscc:usccCheck }[kind];
+  const out = [];
+  for (let i = 0; i < s.length - 1; i++){
+    if (s[i] === s[i+1]) continue;
+    const cand = s.slice(0, i) + s[i+1] + s[i] + s.slice(i+2);
+    if (f(cand).ok) out.push([i, s[i], s[i+1]]);
+  }
+  return out;
+}
+// ---- 自动识别 ----
+function detect(s){
+  const t = s.replace(/[\s-]/g, '');
+  if (!t) return null;
+  if (/^[A-Z]{2}\d{2}/i.test(t) && /[A-Z]/i.test(t.slice(0,2))) return 'iban';
+  if (/^\d{17}[\dX]$/i.test(t)) return 'idcard';
+  if (t.length === 18 && /^[0-9A-HJ-NPQRTUWXY]{18}$/i.test(t)) return 'uscc';
+  if (/^\d{13}$/.test(t)) return /^(978|979)/.test(t) ? 'isbn13' : 'ean';
+  if (/^\d{8}$/.test(t)) return 'ean';
+  if (/^(978|979)\d{9}$/.test(t)) return 'isbn13';   // 12 位前缀 → 推算模式
+  if (/^\d{7}$/.test(t)) return 'ean';                // 7 位前缀 → 推算模式
+  if (/^\d{9}[\dX]$/i.test(t) || (/^\d{9}X$/i.test(t) && t.length === 10)) return 'isbn10';
+  if (/^\d{13,19}$/.test(t)) return 'luhn';
+  return 'luhn';
+}
+/* ==================== 纯函数区终 ==================== */
+
+/* ---- 状态与渲染 ---- */
+const $ = id => document.getElementById(id);
+const KINDS = [
+  ['luhn','LUHN 卡号'], ['isbn10','ISBN-10'], ['isbn13','ISBN-13'],
+  ['ean','EAN'], ['idcard','身份证'], ['iban','IBAN'], ['uscc','信用代码']
+];
+let curKind = null, curRaw = '', lastResult = null;
+const SAMPLES = [
+  ['Visa', '4532 0151 1283 0366', 'luhn'], ['银联', '6222 0202 0011 2233 334', 'luhn'],
+  ['ISBN-10', '0-306-40615-2', 'isbn10'], ['ISBN-13', '978-3-16-148410-0', 'isbn13'],
+  ['EAN-8', '73513537', 'ean'], ['EAN-13', '4719512002889', 'ean'],
+  ['身份证', '110105 1949 1231 002X', 'idcard'],
+  ['IBAN', 'DE89 3704 0044 0532 0130 00', 'iban'],
+  ['信用代码', '91350100M000100Y43', 'uscc'],
+];
+
+function renderKinds(){
+  $('kinds').innerHTML = KINDS.map(([k, label]) =>
+    `<button class="kind${curKind === k ? ' on' : ''}" data-k="${k}">${label}</button>`).join('');
+}
+function renderSamples(){
+  $('samples').innerHTML = SAMPLES.map(([n, v, k], i) =>
+    `<button data-s="${v.replace(/"/g,'&quot;')}" title="${n}">${n}</button>`).join('');
+}
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._tm); t._tm = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+/* 翻板牌：逐位翻出 */
+function renderFlaps(chars, badSet, spin){
+  const el = $('flaps');
+  el.innerHTML = chars.map((c, i) => {
+    const cls = ['flap'];
+    if (badSet && badSet.has(i)) cls.push('bad');
+    if (c === ' ') cls.push('blank');
+    if (spin) cls.push('spin');
+    return `<div class="${cls.join(' ')}" style="${spin ? `animation-delay:${i * 55}ms` : ''}">${c === ' ' ? '·' : c}</div>`;
+  }).join('');
+}
+
+const CHECKERS = { luhn:luhnCheck, isbn10:isbn10Check, isbn13:mod13Check, ean:mod13Check,
+  idcard:idcardCheck, iban:ibanCheck, uscc:usccCheck };
+const LABELS = { luhn:'LUHN 卡号', isbn10:'ISBN-10', isbn13:'ISBN-13', ean:'EAN',
+  idcard:'居民身份证', iban:'IBAN', uscc:'统一社会信用代码' };
+
+function runCheck(){
+  const raw = $('vin').value.trim();
+  if (!raw){ toast('先贴入一枚号码'); return; }
+  curRaw = raw;
+  let kind = curKind || detect(raw);
+  const cleaned = raw.replace(/[\s-]/g, '');
+  const res = CHECKERS[kind](cleaned);
+  lastResult = { kind, cleaned, res };
+  // 翻板：整体进场
+  renderFlaps(cleaned.split(''), null, true);
+  // 过程表
+  renderProc(kind, cleaned, res);
+  // 结论
+  const v = $('verdict');
+  v.style.display = 'flex';
+  const st = $('stamp');
+  st.className = 'stamp' + (res.ok ? '' : ' bad');
+  st.textContent = res.ok ? 'GÜLTIG · 验讫' : 'UNGÜLTIG · 作废';
+  void st.offsetWidth;
+  st.classList.add('show');
+  renderAnalysis(kind, cleaned, res);
+  renderExtra(kind, cleaned, res);
+  $('tools').style.display = 'flex';
+  $('flapnote').textContent = res.ok
+    ? `// ${LABELS[kind]} · ${cleaned.length} 位 · 检读通过`
+    : `// ${LABELS[kind]} · 检读未过——${res.why || '校验位不符'}`;
+  // 非法：重翻错误位染红（延迟到整体进场后）
+  if (!res.ok){
+    setTimeout(() => {
+      const badSet = badPositions(kind, cleaned, res);
+      renderFlaps(cleaned.split(''), badSet, false);
+    }, cleaned.length * 55 + 220);
+  }
+}
+
+function badPositions(kind, cleaned, res){
+  const set = new Set();
+  if (kind === 'iban') { set.add(2); set.add(3); }
+  else if (kind === 'idcard' || kind === 'uscc' || kind === 'isbn10' || kind === 'isbn13' || kind === 'ean' || kind === 'luhn'){
+    set.add(cleaned.length - 1);
+    if (kind === 'idcard' && res.why && res.why.includes('省级')) { set.clear(); set.add(0); set.add(1); }
+    if (kind === 'idcard' && res.why && res.why.includes('出生日期')) { set.clear(); for (let i = 6; i < 14; i++) set.add(i); }
+  }
+  return set;
+}
+
+function stepsFor(kind, cleaned){
+  const steps = [];
+  if (kind === 'luhn'){
+    for (let i = cleaned.length - 1, j = 0; i >= 0; i--, j++){
+      let d = +cleaned[i], w = j % 2 === 0 ? 1 : 2, p = d;
+      if (w === 2){ p = d * 2; if (p > 9) p -= 9; }
+      steps.push([cleaned.length - j, d, w, p]);
+    }
+  } else if (kind === 'isbn10'){
+    for (let i = 0; i < 10; i++){
+      const d = cleaned[i] === 'X' ? 10 : +cleaned[i];
+      steps.push([i + 1, cleaned[i] === 'X' ? 'X(10)' : cleaned[i], 10 - i, d * (10 - i)]);
+    }
+  } else if (kind === 'isbn13' || kind === 'ean'){
+    for (let i = 0; i < cleaned.length; i++){
+      const w = (kind === 'ean' && cleaned.length === 8) ? (i % 2 === 0 ? 3 : 1) : (i % 2 === 0 ? 1 : 3);
+      steps.push([i + 1, cleaned[i], w, +cleaned[i] * w]);
+    }
+  } else if (kind === 'idcard'){
+    for (let i = 0; i < 17; i++) steps.push([i + 1, cleaned[i], ID_W[i], +cleaned[i] * ID_W[i]]);
+  } else if (kind === 'uscc'){
+    for (let i = 0; i < 17; i++)
+      steps.push([i + 1, cleaned[i], USCC_W[i], USCC_C.indexOf(cleaned[i].toUpperCase()) * USCC_W[i] + '（' + USCC_C.indexOf(cleaned[i].toUpperCase()) + '×' + USCC_W[i] + '）']);
+  }
+  return steps;
+}
+
+function renderProc(kind, cleaned, res){
+  const p = $('proc');
+  if (kind === 'iban'){ p.style.display = 'block';
+    $('prochead').innerHTML = '<th>项目</th><th>读数</th>';
+    $('procbody').innerHTML = `<tr><td>BBAN 挪尾重排</td><td>${cleaned.slice(4)}${cleaned.slice(0,4)}</td></tr>
+      <tr><td>字母→36 进制数值</td><td>每字符 A=10 … Z=35 展开为整数</td></tr>
+      <tr><td>模 97 余数</td><td class="mod">${res.remainder}（应=1）</td></tr>`;
+    return;
+  }
+  const steps = stepsFor(kind, cleaned);
+  if (!steps.length){ p.style.display = 'none'; return; }
+  p.style.display = 'block';
+  const modName = kind === 'isbn10' ? '模 11' : kind === 'idcard' ? '模 11 → 码表' : kind === 'uscc' ? '模 31' : '模 10';
+  $('prochead').innerHTML = '<th>位</th><th>数字</th><th>权重</th><th>位积</th>';
+  let total = 0;
+  let rows = steps.map(([pos, d, w, prod]) => {
+    total += typeof prod === 'string' ? 0 : prod;
+    return `<tr><td class="pos">${pos}</td><td>${d}</td><td>${w}</td><td>${prod}</td></tr>`;
+  }).join('');
+  const mod = kind === 'isbn10' ? total % 11 : kind === 'idcard' ? res.mod : kind === 'uscc' ? res.mod : total % 10;
+  const wantRow = kind === 'isbn10' ? `模 11 余 ${mod} → 校验位应 ${mod === 0 ? '0' : 11 - mod === 10 ? 'X' : 11 - mod}` :
+    kind === 'idcard' ? `模 11 余 ${res.mod} → 码表第 ${res.mod} 位 = ${res.want}` :
+    kind === 'uscc' ? `模 31 余 ${res.mod} → 字符集第 ${res.mod} 位 = ${res.want}` :
+    `总和 ${total} → 模 10 余 ${total % 10}（应=0）`;
+  rows += `<tr class="sumrow"><td colspan="3">Σ 累计</td><td>${total}</td></tr>
+    <tr class="sumrow"><td colspan="3">${modName}</td><td class="mod">${mod}</td></tr>
+    <tr><td colspan="4" style="color:var(--dim)">${wantRow}</td></tr>`;
+  $('procbody').innerHTML = rows;
+}
+
+function renderAnalysis(kind, cleaned, res){
+  let html = `<b>${LABELS[kind]}</b> · ${cleaned.length} 位 · ${res.ok ? '校验位成立' : '校验位不成立'}`;
+  const chips = [];
+  if (kind === 'luhn'){
+    const st = luhnStructure(cleaned);
+    html += `<div class="chips"><span class="chip">发卡网络 <b>${st.network}</b></span><span class="chip">分组 <b>${st.grouped}</b></span></div>`;
+  } else if (kind === 'isbn13'){
+    const st = eanStructure(cleaned);
+    html += `<div class="chips"><span class="chip">前缀产地 <b>${st.origin}</b>（${st.pfx}）</span></div>`;
+  } else if (kind === 'ean'){
+    const st = eanStructure(cleaned);
+    html += `<div class="chips"><span class="chip">前缀产地 <b>${st.origin}</b>（${st.pfx}）</span></div>`;
+  } else if (kind === 'idcard'){
+    const st = idcardStructure(cleaned);
+    html += `<div class="chips">
+      <span class="chip">省籍 <b>${st.province}</b></span>
+      <span class="chip">出生 <b>${st.birth}</b></span>
+      <span class="chip">性别 <b>${st.sex}</b></span>
+      <span class="chip">周岁 <b>${st.age}</b></span></div>`;
+  } else if (kind === 'iban'){
+    const cc = cleaned.slice(0, 2);
+    html += `<div class="chips"><span class="chip">国别 <b>${cc}</b></span><span class="chip">应有长度 <b>${IBAN_LEN[cc] || '?'}</b></span></div>`;
+  } else if (kind === 'uscc'){
+    const dept = {1:'机构编制',2:'外交',3:'教育',4:'公安?（未见用）',5:'民政',6:'司法',7:'农业农村?（未见用）',8:'未分配',9:'市场监管',A:'中央军委改革编制办',N:'其他',Y:'其他'}[cleaned[0]] || '登记部门代码 ' + cleaned[0];
+    html += `<div class="chips"><span class="chip">登记部门 <b>${dept}</b></span><span class="chip">字符集 <b>无 I O S V Z</b></span></div>`;
+  } else if (kind === 'isbn10'){
+    html += `<div class="chips"><span class="chip">等价 EAN-13 <b>978${cleaned.slice(0,9)}${mod13Calc('978' + cleaned.slice(0,9))}</b></span></div>`;
+  }
+  if (!res.ok && res.why) html += `<div class="chips"><span class="chip" style="border-color:var(--red);color:var(--red)">${res.why}</span></div>`;
+  $('analysis').innerHTML = html;
+}
+
+function renderExtra(kind, cleaned, res){
+  $('extra').style.display = 'grid';
+  // 推算：末位剥离重算
+  let calcLine = '', calcVal = '';
+  try {
+    // 推算语义：输入本身就是前缀，直接算出应填的校验位
+    if (kind === 'luhn' && /^\d{11,18}$/.test(cleaned)){ const c = luhnCalc(cleaned); calcLine = '前 ' + cleaned.length + ' 位 → 合法末位候选'; calcVal = c.join(' 或 '); }
+    else if (kind === 'isbn10' && /^\d{9}$/.test(cleaned)){ calcLine = '前 9 位 → 校验位'; calcVal = isbn10Calc(cleaned); }
+    else if (kind === 'isbn13' && /^\d{12}$/.test(cleaned)){ calcLine = '前 12 位 → 校验位'; calcVal = mod13Calc(cleaned); }
+    else if (kind === 'ean' && /^\d{7}$/.test(cleaned)){ calcLine = '前 7 位 → 校验位'; calcVal = mod13Calc(cleaned); }
+    else if (kind === 'idcard' && /^\d{17}$/.test(cleaned)){ calcLine = '前 17 位 → 校验码'; calcVal = idcardCalc(cleaned); }
+    else if (kind === 'uscc' && cleaned.length === 17){ calcLine = '前 17 位 → 校验字符'; calcVal = usccCalc(cleaned); }
+    else if (kind === 'iban' && /^[A-Z]{2}\d{2}/.test(cleaned) && cleaned.length >= 5){ calcLine = '国码 ' + cleaned.slice(0,2) + ' + BBAN → 校验两位'; calcVal = ibanCalc(cleaned.slice(0,2), cleaned.slice(4)); }
+  } catch(e){}
+  $('calcText').textContent = calcLine || '该类型暂不支持本例推算（位数/字符不齐）';
+  $('calcOut').innerHTML = calcVal ? '<em>' + calcVal + '</em>' : '—';
+  // 对调
+  const tp = transpositions(kind, cleaned);
+  const tpTxt = res.ok
+    ? (tp.length ? '以下相邻对调后校验位仍成立——单凭校验位无法发现这类手误：'
+                : '相邻对调全部可被校验位发现——这枚号码抗对调误读。')
+    : '号码本身未过检，对调检测在过检号码上才有意义。';
+  $('transText').textContent = tpTxt;
+  $('transList').innerHTML = tp.slice(0, 14).map(([i, a, b]) =>
+    `<span class="tpair">位 ${i+1} ${a}<b>↔</b>${b}</span>`).join('') +
+    (tp.length > 14 ? `<span class="tpair">+${tp.length - 14} 对</span>` : '');
+}
+
+$('btnGo').addEventListener('click', runCheck);
+$('vin').addEventListener('keydown', e => { if (e.key === 'Enter') runCheck(); });
+$('kinds').addEventListener('click', e => {
+  const b = e.target.closest('.kind');
+  if (!b) return;
+  curKind = curKind === b.dataset.k ? null : b.dataset.k;
+  renderKinds();
+  if ($('vin').value.trim()) runCheck();
+});
+$('samples').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  $('vin').value = b.dataset.s;
+  curKind = null;
+  renderKinds();
+  runCheck();
+});
+$('btnCopy').addEventListener('click', () => {
+  if (!lastResult) return toast('先验讫一枚号码');
+  navigator.clipboard.writeText(lastResult.res.ok && lastResult.cleaned ? luhnStructure(lastResult.cleaned).grouped && (lastResult.kind === 'luhn' ? luhnStructure(lastResult.cleaned).grouped : lastResult.cleaned) : curRaw)
+    .then(() => toast('已复制'));
+});
+$('btnCopyRaw').addEventListener('click', () => {
+  if (!curRaw) return toast('先贴入号码');
+  navigator.clipboard.writeText(curRaw.replace(/[\s-]/g, '')).then(() => toast('原码已复制'));
+});
+$('btnLight').addEventListener('click', () => {
+  const h = document.documentElement;
+  h.dataset.theme = h.dataset.theme === 'day' ? 'night' : 'day';
+  $('btnLight').textContent = h.dataset.theme === 'day' ? '夜班 NACHT' : '白日 TAG';
+});
+$('btnHelp').addEventListener('click', () => $('veilHelp').classList.add('show'));
+$('btnHelpClose').addEventListener('click', () => $('veilHelp').classList.remove('show'));
+$('veilHelp').addEventListener('click', e => { if (e.target === $('veilHelp')) $('veilHelp').classList.remove('show'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.veil.show').forEach(v => v.classList.remove('show')); });
+
+/* ---- 车站大钟：秒针整秒跳动 ---- */
+function buildClock(){
+  const svg = $('clockSvg');
+  let ticks = '';
+  for (let i = 0; i < 60; i++){
+    const a = i * 6 * Math.PI / 180;
+    const r1 = i % 5 === 0 ? 38 : 42, r2 = 46;
+    ticks += `<line x1="${50 + r1 * Math.sin(a)}" y1="${50 - r1 * Math.cos(a)}" x2="${50 + r2 * Math.sin(a)}" y2="${50 - r2 * Math.cos(a)}"
+      stroke="${i % 5 === 0 ? '#111' : '#777'}" stroke-width="${i % 5 === 0 ? 2.6 : 1}"/>`;
+  }
+  svg.innerHTML = `<circle cx="50" cy="50" r="49" fill="#fdfdfb" stroke="#111" stroke-width="2"/>
+    ${ticks}
+    <line id="hH" x1="50" y1="50" x2="50" y2="26" stroke="#111" stroke-width="4" stroke-linecap="round"/>
+    <line id="hM" x1="50" y1="50" x2="50" y2="14" stroke="#111" stroke-width="3" stroke-linecap="round"/>
+    <line id="hS" x1="50" y1="56" x2="50" y2="10" stroke="#eb0000" stroke-width="1.8"/>
+    <circle cx="50" cy="50" r="3" fill="#111"/>`;
+}
+function tickClock(){
+  const n = new Date();
+  const s = n.getSeconds(), m = n.getMinutes() + s / 60, h = n.getHours() % 12 + m / 60;
+  const set = (id, ang) => { const el = $(id); if (el) el.setAttribute('transform', `rotate(${ang} 50 50)`); };
+  set('hS', s * 6); set('hM', m * 6); set('hH', h * 30);
+}
+buildClock();
+tickClock();
+setInterval(tickClock, 1000);
+
+/* ---- 启动 ---- */
+renderKinds();
+renderSamples();
+window.__rig = { luhnCheck, isbn10Check, mod13Check, idcardCheck, ibanCheck, usccCheck,
+  luhnCalc, isbn10Calc, mod13Calc, idcardCalc, usccCalc, ibanCalc,
+  transpositions, detect, luhnStructure, eanStructure, idcardStructure,
+  state(){ return { kind: curKind, raw: curRaw, last: lastResult }; } };
+</script>
+</body>
+</html>
