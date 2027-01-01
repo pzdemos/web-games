@@ -1,38 +1,663 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="day">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>2048 · 小游戏</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23f65e3b'/%3E%3Ctext x='50' y='52' font-size='40' font-weight='800' fill='%23fff' font-family='Arial' text-anchor='middle' dominant-baseline='central'%3E2048%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="/src/style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>格数局 · 2048 — DE STIJL</title>
+<style>
+:root{
+  --wall:#f5f2ea;        /* 陈列馆白墙 */
+  --panel:#faf8f2;       /* 画框内衬 */
+  --ink:#1c1a17;         /* 风格派黑 */
+  --line:#1c1a17;        /* 网格黑线 */
+  --dim:#6e6a63;
+  --paper-dark:#e7e2d6;
+  --red:#d33a2c; --yellow:#efc22e; --blue:#2a5caa;
+  --grey:#b7b3aa; --grey-d:#8a857c;
+  --shadow:none;
+  --mono:'JetBrains Mono','SF Mono',Menlo,Consolas,monospace;
+  --sans:'Inter','HarmonyOS Sans SC','PingFang SC','MiSans','Microsoft YaHei',sans-serif;
+  --fs-1:clamp(30px,4.6vw,44px); --fs-2:19px; --fs-3:15px; --fs-4:13px; --fs-5:11px;
+}
+html[data-theme="night"]{
+  --wall:#16130f;        /* 夜间画廊：深炭聚光 */
+  --panel:#1e1a15;
+  --ink:#efe9dc;
+  --line:#57503f;        /* 暖灰金线 */
+  --dim:#8a8374;
+  --paper-dark:#241f19;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  background:var(--wall);
+  color:var(--ink);
+  font-family:var(--sans);
+  transition:background .35s ease,color .35s ease;
+  min-height:100vh;
+  display:flex;flex-direction:column;align-items:center;
+  padding:26px 16px 40px;
+}
+.wrap{width:100%;max-width:860px;display:flex;flex-direction:column;gap:18px}
+
+/* ---- 头部：风格派构成 ---- */
+header{display:flex;align-items:flex-end;gap:18px;border-bottom:4px solid var(--line);padding-bottom:16px}
+.compo{display:grid;grid-template-columns:22px 22px 22px;grid-template-rows:22px 22px;gap:4px;flex:none}
+.compo i{display:block;border:2px solid var(--line)}
+.compo .r{background:var(--red)} .compo .y{background:var(--yellow)} .compo .b{background:var(--blue)} .compo .n{background:var(--panel)}
+h1{font-size:var(--fs-1);font-weight:900;letter-spacing:.06em;line-height:1.05}
+.sub{font-family:var(--mono);font-size:var(--fs-5);letter-spacing:.32em;color:var(--dim);margin-top:6px}
+.head-note{margin-left:auto;text-align:right;font-size:var(--fs-5);color:var(--dim);line-height:1.7;max-width:220px}
+
+/* ---- 记分板：黑框白底 ---- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{border:3px solid var(--line);background:var(--panel);padding:10px 14px 12px;position:relative}
+.stat b{display:block;font-size:var(--fs-5);letter-spacing:.22em;color:var(--dim);font-weight:600}
+.stat span{font-family:var(--mono);font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;display:block;margin-top:2px}
+.stat.hot::after{content:"";position:absolute;inset:auto 0 0 0;height:6px;background:var(--red)}
+
+/* ---- 主区 ---- */
+.main{display:grid;grid-template-columns:minmax(0,1fr) 224px;gap:22px;align-items:start}
+
+/* 棋盘：活蒙德里安 */
+.board-frame{border:4px solid var(--line);background:var(--panel);padding:10px;position:relative;overflow:hidden}
+.board{
+  position:relative;width:100%;aspect-ratio:1;
+  background:var(--panel);
+  display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);
+  gap:6px;
+}
+.cellbg{border:2px solid var(--line);opacity:.55}
+html[data-theme="night"] .cellbg{opacity:.7}
+.tiles{position:absolute;inset:0;pointer-events:none}
+.tile{
+  position:absolute;display:flex;align-items:center;justify-content:center;
+  border:2.5px solid var(--line);
+  font-family:var(--mono);font-weight:700;font-variant-numeric:tabular-nums;
+  transition:transform .13s cubic-bezier(.25,.8,.3,1),background .13s ease,color .13s ease;
+  will-change:transform;
+}
+.tile.spawn{animation:pop .2s cubic-bezier(.34,1.56,.64,1)}
+.tile.merge{animation:pulse .2s ease}
+@keyframes pop{from{transform:scale(.35);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes pulse{0%{transform:scale(1)}55%{transform:scale(1.14)}100%{transform:scale(1)}}
+/* 风格派色阶：数字越大越靠近原色构图 */
+.tv2{background:var(--panel);color:var(--ink)}
+.tv4{background:#e2dccf;color:var(--ink)}
+.tv8{background:var(--grey);color:var(--ink)}
+.tv16{background:var(--yellow);color:var(--ink)}
+.tv32{background:#f2a13c;color:var(--ink)}
+.tv64{background:var(--red);color:#faf8f2}
+.tv128{background:#a8271e;color:#faf8f2}
+.tv256{background:var(--blue);color:#faf8f2}
+.tv512{background:#1e417f;color:#faf8f2}
+.tv1024{background:var(--grey-d);color:#faf8f2}
+/* 2048+ 终极块：固定风格派深黑底，不随布光翻转（夜态保持黑底金描边可读） */
+.tv2048{background:#1c1a17;color:#faf8f2;box-shadow:inset 0 0 0 3px var(--panel),inset 0 0 0 6px var(--yellow)}
+.tvbig{background:#1c1a17;color:#efc22e}
+.fs-s{font-size:clamp(13px,3.2vw,20px)} .fs-m{font-size:clamp(15px,3.8vw,25px)} .fs-l{font-size:clamp(18px,4.6vw,32px)}
+
+/* 侧栏 */
+.side{display:flex;flex-direction:column;gap:12px}
+.box{border:3px solid var(--line);background:var(--panel);padding:12px 14px}
+.box h3{font-size:var(--fs-4);letter-spacing:.2em;color:var(--dim);font-weight:700;margin-bottom:8px}
+.keyrow{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:var(--fs-4)}
+kbd{font-family:var(--mono);font-size:11px;border:2px solid var(--line);padding:1px 6px;background:var(--panel);min-width:26px;text-align:center;display:inline-block}
+.btns{display:flex;flex-direction:column;gap:8px}
+button{font-family:var(--sans);font-size:var(--fs-3);font-weight:700;letter-spacing:.08em;
+  border:3px solid var(--line);background:var(--panel);color:var(--ink);
+  padding:10px 12px;cursor:pointer;transition:transform .12s ease,background .12s ease}
+button:hover{background:var(--yellow)}
+button:active{transform:translate(1px,1px)}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.pri{background:var(--red);color:#faf8f2}
+button.pri:hover{background:#b52f23}
+button.blu{background:var(--blue);color:#faf8f2}
+button.blu:hover{background:#214a88}
+.hint{font-size:var(--fs-5);color:var(--dim);line-height:1.7}
+
+/* 触屏方向条 */
+.pad{display:none;grid-template-columns:repeat(3,56px);grid-auto-rows:52px;gap:6px;justify-content:center}
+.pad button{padding:0;font-size:20px}
+.pad .u{grid-column:2} .pad .l{grid-column:1;grid-row:2} .pad .dn{grid-column:2;grid-row:2} .pad .r2{grid-column:3;grid-row:2}
+
+/* 弹层 */
+.veil{position:fixed;inset:0;background:rgba(20,17,13,.62);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.veil.show{display:flex}
+.poster{background:var(--panel);border:4px solid var(--line);max-width:420px;width:100%;padding:26px;position:relative}
+.poster::before{content:"";position:absolute;top:10px;left:10px;width:30px;height:30px;background:var(--red);border:2px solid var(--line)}
+.poster::after{content:"";position:absolute;bottom:10px;right:10px;width:30px;height:30px;background:var(--blue);border:2px solid var(--line)}
+.poster h2{font-size:26px;font-weight:900;letter-spacing:.05em;margin:6px 0 4px;padding-top:8px}
+.poster .en{font-family:var(--mono);font-size:var(--fs-5);letter-spacing:.3em;color:var(--dim);margin-bottom:14px}
+.poster p{font-size:var(--fs-3);line-height:1.75;color:var(--dim);margin-bottom:16px}
+.poster .nums{display:flex;gap:14px;margin-bottom:18px}
+.poster .nums div{flex:1;border:2px solid var(--line);padding:8px;text-align:center}
+.poster .nums b{display:block;font-size:10px;letter-spacing:.2em;color:var(--dim)}
+.poster .nums span{font-family:var(--mono);font-weight:700;font-size:20px}
+.poster .acts{display:flex;gap:10px}
+.poster .acts button{flex:1}
+
+/* 规程弹层复用 poster 布局 */
+.help-body{font-size:var(--fs-4);line-height:1.9;color:var(--dim)}
+.help-body strong{color:var(--ink)}
+
+footer{font-family:var(--mono);font-size:var(--fs-5);letter-spacing:.3em;color:var(--dim);margin-top:10px}
+
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(16px);
+  background:var(--ink);color:var(--panel);font-size:var(--fs-4);letter-spacing:.1em;
+  padding:10px 20px;opacity:0;pointer-events:none;transition:all .25s ease;z-index:60}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(max-width:760px){
+  body{padding:16px 10px 30px}
+  .main{grid-template-columns:1fr}
+  .side{flex-direction:row;flex-wrap:wrap}
+  .side .box{flex:1 1 45%}
+  .pad{display:grid}
+  .head-note{display:none}
+  .stats{grid-template-columns:repeat(4,1fr);gap:6px}
+  .stat{padding:8px 10px}
+  .stat span{font-size:18px}
+}
+</style>
 </head>
 <body>
-  <div class="orbs" aria-hidden="true"><i></i><i></i><i></i></div>
-  <div class="top">
-    <div class="title">2048</div>
-    <div class="scores">
-      <div class="score-box"><div class="label">Score</div><div class="val" id="score">0</div></div>
-      <div class="score-box"><div class="label">Best</div><div class="val" id="best">0</div></div>
+<div class="wrap">
+  <header>
+    <div class="compo" aria-hidden="true">
+      <i class="n"></i><i class="r"></i><i class="y"></i>
+      <i class="b"></i><i class="n"></i><i class="n"></i>
     </div>
+    <div>
+      <h1>格数局 · 2048</h1>
+      <div class="sub">DE STIJL · TWEE-DUIZEND VEERTIG</div>
+    </div>
+    <div class="head-note">合并同数、滑向一处。<br>原色不断生长，直至 2048 的最终构图。</div>
+  </header>
+
+  <div class="stats">
+    <div class="stat hot"><b>当前 SCORE</b><span id="score">0</span></div>
+    <div class="stat"><b>最高 BEST</b><span id="best">0</span></div>
+    <div class="stat"><b>步数 MOVES</b><span id="steps">0</span></div>
+    <div class="stat"><b>最大 MAX</b><span id="maxTile">0</span></div>
   </div>
-  <div class="bar">
-    <div class="hint">方向键 / <b>WASD</b> / 滑动 移动方块</div>
-    <button class="gapi-lb" id="lbBtn" title="云端排行榜">🏆</button>
-    <button class="gapi-chip" id="userChip" title="账号"></button>
-    <button id="newBtn" class="ghost">新游戏</button>
-  </div>
-  <div class="wrap">
-    <div class="board" id="board"></div>
-    <div class="tiles" id="tiles"></div>
-    <div class="overlay" id="overlay">
-      <div class="confetti" id="confetti"></div>
-      <h2 id="ovTitle">游戏结束</h2>
-      <p id="ovText">得分 0</p>
-      <button id="ovBtn">再来一局</button>
+
+  <div class="main">
+    <div class="board-frame">
+      <div class="board" id="board" aria-label="4乘4棋盘">
+        <div class="tiles" id="tiles"></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="box btns">
+        <button id="btnNew" class="pri">新局 NIEUW</button>
+        <button id="btnUndo">撤销上步 Z</button>
+        <button id="btnLight">布光 LICHT</button>
+        <button id="btnHelp">规程 REGELS</button>
+      </div>
+      <div class="box">
+        <h3>操作</h3>
+        <div class="keyrow"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 或 <kbd>WASD</kbd> 滑动</div>
+        <div class="keyrow"><kbd>Z</kbd> 撤销上步（存五步）</div>
+        <div class="keyrow">触屏：在棋盘上划动</div>
+      </div>
+      <div class="box hint">
+        两枚同数相遇即合而为一、每步只合一次；每走一步，新块落一。堆到无法动弹，构图即告终止。
+      </div>
     </div>
   </div>
 
-<script type="module" src="/src/main.js"></script>
+  <div class="pad" id="pad" aria-label="触屏方向键">
+    <button class="u" data-d="U" aria-label="上">▲</button>
+    <button class="l" data-d="L" aria-label="左">◀</button>
+    <button class="dn" data-d="D" aria-label="下">▼</button>
+    <button class="r2" data-d="R" aria-label="右">▶</button>
+  </div>
+
+  <footer>COMPOSITIE · 1917 AMSTERDAM</footer>
+</div>
+
+<div class="veil" id="veilEnd" role="dialog" aria-modal="true">
+  <div class="poster">
+    <h2 id="endTitle">构图终止</h2>
+    <div class="en" id="endEn">COMPOSITIE VOLTOOID · GAME OVER</div>
+    <p id="endText"></p>
+    <div class="nums">
+      <div><b>得分</b><span id="endScore">0</span></div>
+      <div><b>最大块</b><span id="endMax">0</span></div>
+      <div><b>步数</b><span id="endSteps">0</span></div>
+    </div>
+    <div class="acts">
+      <button id="btnAgain" class="pri">再开一局</button>
+      <button id="btnClose">复盘棋面</button>
+    </div>
+  </div>
+</div>
+
+<div class="veil" id="veilWin" role="dialog" aria-modal="true">
+  <div class="poster">
+    <h2>2048 · 构图完成</h2>
+    <div class="en">DE EINDCOMPOSITIE · 2048 GEVORMD</div>
+    <p>红黄蓝黑在棋盘上长成最终构成。可以就此封卷，也可以继续向 4096 推进。</p>
+    <div class="nums">
+      <div><b>得分</b><span id="winScore">0</span></div>
+      <div><b>步数</b><span id="winSteps">0</span></div>
+    </div>
+    <div class="acts">
+      <button id="btnKeep" class="blu">继续推进</button>
+      <button id="btnWinNew">新局封卷</button>
+    </div>
+  </div>
+</div>
+
+<div class="veil" id="veilHelp" role="dialog" aria-modal="true">
+  <div class="poster">
+    <h2>规程</h2>
+    <div class="en">REGELS VAN HET SPEL</div>
+    <div class="help-body">
+      <strong>滑</strong>——四方向键 / WASD / 划动，全场同数块向该方向靠拢。<br>
+      <strong>合</strong>——两枚等值块相撞合为一枚翻倍，一步之内每块只合一次（[2,2,2,2] 变 [4,4]，不得连环）。<br>
+      <strong>落</strong>——凡有效滑动，落下一枚新块：九成是 2，一成是 4。<br>
+      <strong>计</strong>——每次合并记新块数值：一枚 128 即是先前总和的回声。<br>
+      <strong>止</strong>——四个方向都无法动弹，构图终止；达成 2048 可继续推进。<br>
+      <strong>撤</strong>——<kbd>Z</kbd> 撤回上步，最多存五步。
+    </div>
+    <div class="acts" style="margin-top:16px"><button id="btnHelpClose" class="pri">明白了</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==================== 纯函数区 ==================== */
+function mulberry32(a){
+  a |= 0;
+  return function(){
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t = (t ^ (t + Math.imul(t ^ (t >>> 7), t | 61)));
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const DIRS = ['L','R','U','D'];
+
+// 数值行压缩（oracle 同构，供测试）
+function compress(line){
+  const vals = line.filter(v => v);
+  const out = []; let gain = 0, i = 0;
+  while (i < vals.length){
+    if (i + 1 < vals.length && vals[i] === vals[i+1]){
+      out.push(vals[i] * 2); gain += vals[i] * 2; i += 2;
+    } else { out.push(vals[i]); i += 1; }
+  }
+  while (out.length < line.length) out.push(0);
+  return { out, gain };
+}
+// 对象行压缩：tile 身份保留，victim 滑向 survivor
+function compressTiles(line){
+  const vals = line.filter(t => t);
+  const out = []; const merges = []; let gain = 0, i = 0;
+  while (i < vals.length){
+    if (i + 1 < vals.length && vals[i].val === vals[i+1].val){
+      const survivor = vals[i], victim = vals[i+1];
+      survivor.val *= 2;
+      out.push(survivor); merges.push({ victim, survivor }); gain += survivor.val; i += 2;
+    } else { out.push(vals[i]); i += 1; }
+  }
+  return { out, gain, merges };
+}
+function putIdx(d, r, i){
+  return d === 'L' ? r*4+i : d === 'R' ? r*4+3-i : d === 'U' ? i*4+r : (3-i)*4+r;
+}
+// 按方向抽线（L 行序、R 行反、U 列序、D 列反）
+function extract(g, d){
+  const out = [];
+  for (let k = 0; k < 4; k++){
+    if (d === 'L') out.push([0,1,2,3].map(c => g[k*4+c]));
+    else if (d === 'R') out.push([3,2,1,0].map(c => g[k*4+c]));
+    else if (d === 'U') out.push([0,1,2,3].map(r => g[r*4+k]));
+    else out.push([3,2,1,0].map(r => g[r*4+k]));
+  }
+  return out;
+}
+function moved(g, d){
+  return extract(g, d).some(l => compress(l).out.join() !== l.join());
+}
+function stuck(g){ return DIRS.every(d => !moved(g, d)); }
+
+// 数值版单步（oracle move 同构，供对拍重放；spawn 消耗顺序一致：先判空再两次 rnd）
+function simMove(g, d, rnd, score){
+  const lines = extract(g, d);
+  const ng = new Array(16).fill(0);
+  let gain = 0, changed = false;
+  for (let r = 0; r < 4; r++){
+    const { out, gain: gn } = compress(lines[r]);
+    gain += gn;
+    if (out.join() !== lines[r].join()) changed = true;
+    for (let i = 0; i < 4; i++){
+      const idx = d === 'L' ? r*4+i : d === 'R' ? r*4+3-i : d === 'U' ? i*4+r : (3-i)*4+r;
+      ng[idx] = out[i];
+    }
+  }
+  if (!changed) return null;
+  const empty = [];
+  ng.forEach((v, i) => { if (!v) empty.push(i); });
+  if (empty.length){
+    ng[empty[Math.floor(rnd() * empty.length)]] = rnd() < 0.9 ? 2 : 4;
+  }
+  return [ng, score + gain];
+}
+function simPlay(seed, seq){
+  const rnd = mulberry32(seed);
+  let g = new Array(16).fill(0);
+  const spawn0 = () => {
+    const empty = [];
+    g.forEach((v, i) => { if (!v) empty.push(i); });
+    if (empty.length) g[empty[Math.floor(rnd() * empty.length)]] = rnd() < 0.9 ? 2 : 4;
+  };
+  spawn0(); spawn0();
+  let score = 0, steps = 0, reached = Math.max(...g);
+  for (const d of seq){
+    const r = simMove(g, d, rnd, score);
+    if (!r) continue;
+    g = r[0]; score = r[1]; steps++;
+    reached = Math.max(reached, ...g);
+    if (stuck(g)) break;
+  }
+  return { g, score, steps, stuck: stuck(g), reached };
+}
+/* ==================== 纯函数区终 ==================== */
+
+/* ---- 全局状态 ---- */
+const $ = id => document.getElementById(id);
+let S = null;   // {tiles:16槽tile|null, score, steps, rng, over, won, keepGoing, undo:[]}
+let tileSeq = 0;
+const BEST_KEY = 'de-stijl-2048-best';
+
+function snapshot(g){ return g.map(t => t ? t.val : 0); }
+
+function newGame(seed){
+  const rnd = seed === undefined ? mulberry32((Math.random() * 2**31) | 0) : mulberry32(seed);
+  const tiles = new Array(16).fill(null);
+  S = { tiles, score: 0, steps: 0, rng: rnd, over: false, won: false, keepGoing: false, undo: [] };
+  spawn(); spawn();
+  renderTiles(true);
+  syncStats();
+}
+
+function spawn(){
+  const empty = [];
+  S.tiles.forEach((t, i) => { if (!t) empty.push(i); });
+  if (!empty.length) return;
+  const pos = empty[Math.floor(S.rng() * empty.length)];
+  const val = S.rng() < 0.9 ? 2 : 4;
+  S.tiles[pos] = { id: ++tileSeq, val, isNew: true };
+}
+
+// 执行方向滑动：返回是否有效
+function applyMove(d){
+  if (S.over) return false;
+  const snap = S.tiles.map(t => t ? { id: t.id, val: t.val } : null); // 必须先于 compressTiles 的就地翻倍
+  const lines = extract(S.tiles, d);
+  const nt = new Array(16).fill(null);
+  let gain = 0, changed = false;
+  const slideEvents = [], mergeVictims = [], mergeSurvivors = [];
+  for (let r = 0; r < 4; r++){
+    const { out, gain: gn, merges } = compressTiles(lines[r]);
+    gain += gn;
+    // 变化判定：out 补零展开后与原线逐槽比（空行双方同为 0 序；位置滑动/翻倍皆反映）
+    const nv = [];
+    for (let i = 0; i < 4; i++) nv.push(out[i] ? out[i].val : 0);
+    const oldVals = lines[r].map(t => t ? t.val : 0).join();
+    if (oldVals !== nv.join() || merges.length) changed = true;
+    // 放回
+    for (let i = 0; i < 4; i++){
+      const idx = putIdx(d, r, i);
+      nt[idx] = out[i] || null;
+    }
+    // 动画事件：记录每块去向（对象身份→新槽位）
+    for (let i = 0; i < 4; i++){
+      const t = out[i];
+      if (t) slideEvents.push({ tile: t, to: putIdx(d, r, i) });
+    }
+    for (const m of merges){
+      mergeVictims.push(m.victim);
+      const idx = out.indexOf(m.survivor);
+      mergeSurvivors.push({ tile: m.survivor, to: putIdx(d, r, idx) });
+    }
+  }
+  if (!changed){
+    // 无效步：若盘面已无任何活路（人工死局/极端盘），补触发终局
+    if (!S.over && stuck(snapshot(S.tiles))){ S.over = true; setTimeout(showEnd, 200); }
+    return false;
+  }
+  S.undo.push({ g: snap, score: S.score, steps: S.steps });
+  if (S.undo.length > 5) S.undo.shift();
+  S.tiles = nt;
+  S.score += gain;
+  S.steps += 1;
+  spawn();
+  animateMove(slideEvents, mergeVictims, mergeSurvivors);
+  syncStats();
+  if (!S.won && snapshot(S.tiles).some(v => v >= 2048)){
+    S.won = true;
+    setTimeout(showWin, 260);
+  } else if (stuck(snapshot(S.tiles))){
+    S.over = true;
+    setTimeout(showEnd, 300);
+  }
+  return true;
+}
+
+function undo(){
+  if (!S.undo.length || S.over) { toast('没有可撤的步'); return; }
+  const u = S.undo.pop();
+  S.tiles = u.g; S.score = u.score; S.steps = u.steps;
+  renderTiles(true);
+  syncStats();
+}
+
+/* ---- 渲染 ---- */
+/* 格位像素计算：tiles 层 inset 与 board 内容区对齐（含 6px gap） */
+const GAP = 6;
+function cellGeom(){
+  const board = $('board');
+  const w = board.clientWidth;
+  const cell = (w - 3 * GAP) / 4;
+  return { cell, board };
+}
+function posOf(i, cell){
+  const r = Math.floor(i / 4), c = i % 4;
+  return { x: c * (cell + GAP), y: r * (cell + GAP) };
+}
+function tileClass(val){
+  return 'tv' + (val in classMap ? val : 'big');
+}
+const classMap = {2:1,4:1,8:1,16:1,32:1,64:1,128:1,256:1,512:1,1024:1,2048:1};
+
+function fsFor(val){ return val < 100 ? 'fs-m' : val < 1000 ? 'fs-s' : 'fs-l'; }
+
+function makeTileEl(t, idx, cls){
+  const el = document.createElement('div');
+  const { cell } = cellGeom();
+  const p = posOf(idx, cell);
+  el.className = 'tile ' + tileClass(t.val) + ' ' + fsFor(t.val) + (cls ? ' ' + cls : '');
+  el.style.width = cell + 'px';
+  el.style.height = cell + 'px';
+  el.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)';
+  el.textContent = t.val;
+  el.dataset.tid = t.id;
+  return el;
+}
+</script>
+<script>
+/* ---- 渲染层（依赖上方纯函数） ---- */
+function renderTiles(instant){
+  const tilesEl = $('tiles');
+  tilesEl.innerHTML = '';
+  S.tiles.forEach((t, i) => {
+    if (!t) return;
+    const el = makeTileEl(t, i, t.isNew ? 'spawn' : '');
+    if (instant) el.style.transition = 'none';
+    t.isNew = false;
+    tilesEl.appendChild(el);
+  });
+}
+
+/* 真滑动动画：slide 与 victim 均平移到目标格，135ms 后按最终状态重画（survivor pulse，spawn pop） */
+function animateMove(slides, victims, survivors){
+  const tilesEl = $('tiles');
+  const byId = {};
+  [...tilesEl.children].forEach(el => { byId[el.dataset.tid] = el; });
+  const { cell } = cellGeom();
+  const vicTo = {};
+  victims.forEach((v, k) => { if (survivors[k]) vicTo[v.id] = survivors[k].to; });
+  slides.forEach(s => {
+    const el = byId[s.tile.id];
+    if (!el) return;
+    const to = vicTo[s.tile.id] !== undefined ? vicTo[s.tile.id] : s.to;
+    const p = posOf(to, cell);
+    el.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)';
+  });
+  victims.forEach(v => {
+    const el = byId[v.id];
+    if (el && vicTo[v.id] !== undefined){
+      const p = posOf(vicTo[v.id], cell);
+      el.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)';
+    }
+  });
+  setTimeout(() => renderTilesAnimated(survivors), 135);
+}
+function renderTilesAnimated(survivors){
+  const tilesEl = $('tiles');
+  const survMap = {};
+  (survivors || []).forEach(s => { survMap[s.tile.id] = true; });
+  tilesEl.innerHTML = '';
+  S.tiles.forEach((t, i) => {
+    if (!t) return;
+    const el = makeTileEl(t, i, survMap[t.id] ? 'merge' : (t.isNew ? 'spawn' : ''));
+    t.isNew = false;
+    tilesEl.appendChild(el);
+  });
+}
+
+/* ---- 统计与弹层 ---- */
+function syncStats(){
+  const g = snapshot(S.tiles);
+  $('score').textContent = S.score;
+  $('steps').textContent = S.steps;
+  $('maxTile').textContent = Math.max(...g, 0);
+  const best = Math.max(+localStorage.getItem(BEST_KEY) || 0, S.score);
+  localStorage.setItem(BEST_KEY, best);
+  $('best').textContent = best;
+}
+let toastTimer = null;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+function showWin(){
+  $('winScore').textContent = S.score;
+  $('winSteps').textContent = S.steps;
+  $('veilWin').classList.add('show');
+}
+function showEnd(){
+  const g = snapshot(S.tiles);
+  $('endTitle').textContent = '构图终止';
+  $('endEn').textContent = 'COMPOSITIE VOLTOOID · GAME OVER';
+  $('endText').textContent = '四个方向都推不动了——这局构成到这里停笔。';
+  $('endScore').textContent = S.score;
+  $('endMax').textContent = Math.max(...g, 0);
+  $('endSteps').textContent = S.steps;
+  $('veilEnd').classList.add('show');
+}
+
+/* ---- 输入 ---- */
+const KEYMAP = { ArrowLeft:'L', ArrowRight:'R', ArrowUp:'U', ArrowDown:'D',
+  a:'L', d:'R', w:'U', s:'D', A:'L', D:'R', W:'U', S:'D' };
+document.addEventListener('keydown', e => {
+  if (document.querySelector('.veil.show')) return;
+  if (e.key === 'z' || e.key === 'Z'){ e.preventDefault(); undo(); return; }
+  const d = KEYMAP[e.key];
+  if (d){ e.preventDefault(); applyMove(d); }
+});
+// 触屏划动
+let touchStart = null;
+document.addEventListener('touchstart', e => {
+  touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!touchStart || document.querySelector('.veil.show')) return;
+  const dx = e.changedTouches[0].clientX - touchStart.x;
+  const dy = e.changedTouches[0].clientY - touchStart.y;
+  touchStart = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 30) return;
+  const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U');
+  applyMove(d);
+}, { passive: true });
+$('pad').addEventListener('click', e => {
+  if (document.querySelector('.veil.show')) return;
+  const b = e.target.closest('button[data-d]');
+  if (b) applyMove(b.dataset.d);
+});
+
+$('btnNew').addEventListener('click', () => { $('veilEnd').classList.remove('show'); $('veilWin').classList.remove('show'); newGame(); });
+$('btnUndo').addEventListener('click', undo);
+$('btnAgain').addEventListener('click', () => { $('veilEnd').classList.remove('show'); newGame(); });
+$('btnClose').addEventListener('click', () => $('veilEnd').classList.remove('show'));
+$('btnKeep').addEventListener('click', () => { S.keepGoing = true; $('veilWin').classList.remove('show'); });
+$('btnWinNew').addEventListener('click', () => { $('veilWin').classList.remove('show'); newGame(); });
+$('btnLight').addEventListener('click', () => {
+  const h = document.documentElement;
+  h.dataset.theme = h.dataset.theme === 'day' ? 'night' : 'day';
+});
+$('btnHelp').addEventListener('click', () => $('veilHelp').classList.add('show'));
+$('btnHelpClose').addEventListener('click', () => $('veilHelp').classList.remove('show'));
+$('veilHelp').addEventListener('click', e => { if (e.target === $('veilHelp')) $('veilHelp').classList.remove('show'); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){
+    document.querySelectorAll('.veil.show').forEach(v => v.classList.remove('show'));
+  }
+});
+
+/* ---- 网格底 + 启动 ---- */
+function buildBoard(){
+  const b = $('board');
+  const keep = $('tiles');   // tiles 层住在 board 内——清格底时保留
+  b.innerHTML = '';
+  if (keep) b.appendChild(keep);
+  for (let i = 0; i < 16; i++){
+    const c = document.createElement('div');
+    c.className = 'cellbg';
+    b.insertBefore(c, keep);
+  }
+}
+buildBoard();
+window.addEventListener('resize', () => { if (S) renderTiles(true); });
+
+/* ---- 测试接口：确定性对局 ---- */
+window.__rig = {
+  mulberry32, compress, compressTiles, extract, moved, stuck,
+  newGame, spawn, applyMove, undo,
+  state(){ return { g: S ? snapshot(S.tiles) : [], score: S.score, steps: S.steps, over: S.over, won: S.won, undoDepth: S.undo.length }; },
+  play(seed, seq){
+    newGame(seed);
+    for (const d of seq) applyMove(d);
+    return { g: snapshot(S.tiles), score: S.score, steps: S.steps, over: S.over,
+             stuck: stuck(snapshot(S.tiles)), reached: Math.max(...snapshot(S.tiles)) };
+  },
+  setBoard(vals){ // e2e 摆盘：整局状态复位后设盘
+    S.tiles = vals.map(v => v ? { id: ++tileSeq, val: v, isNew: false } : null);
+    S.score = 0; S.steps = 0; S.over = false; S.won = false; S.keepGoing = false; S.undo = [];
+    renderTiles(true); syncStats();
+  },
+  simMove, simPlay,
+  bestKey: BEST_KEY
+};
+newGame();
+</script>
 </body>
 </html>
