@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="day">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>冲印房 PRESSWERK · 图片压缩台</title>
+<style>
+:root{
+  --kodak:#fdc300; --kodak2:#e6af00;
+  --paper:#f4efe2; --paper2:#ece5d2;
+  --ink:#231f1a; --ink2:#4a4438;
+  --red:#d02d20;
+  --line:#c9c0a8; --dim:#8a8271;
+  --ok:#2e7d4f;
+  --fs-1:46px; --fs-2:24px; --fs-3:17px; --fs-4:14px; --fs-5:12px;
+}
+html[data-theme="night"]{
+  --kodak:#fdc300; --kodak2:#b98d00;
+  --paper:#181410; --paper2:#221d16;
+  --ink:#ede6d4; --ink2:#b3aa94;
+  --red:#e8432c;
+  --line:#3a332a; --dim:#7d7462;
+  --ok:#5aa87c;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);
+  font-family:'Inter','HarmonyOS Sans SC','PingFang SC','MiSans','Microsoft YaHei',sans-serif;
+  min-height:100vh;font-variant-numeric:tabular-nums;transition:background .35s,color .35s}
+/* 胶片齿孔饰带 */
+.film{height:26px;background:
+  repeating-linear-gradient(90deg, transparent 0 10px, var(--ink) 10px 24px, transparent 24px 34px);
+  background-size:34px 14px;background-repeat:repeat-x;background-position:0 6px;opacity:.85}
+.film.red{opacity:1;background:repeating-linear-gradient(90deg, transparent 0 10px, var(--red) 10px 24px, transparent 24px 34px);background-size:34px 14px;background-position:0 6px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px 60px}
+
+header{display:flex;align-items:flex-end;gap:18px;padding:26px 0 18px;border-bottom:4px solid var(--ink)}
+.brand{background:var(--red);color:#fff;padding:10px 14px;font-weight:900;font-size:22px;letter-spacing:.06em;line-height:1.1;
+  box-shadow:5px 5px 0 var(--ink);flex:none;text-align:center}
+.brand small{display:block;font-size:10px;font-weight:700;letter-spacing:.3em;margin-top:2px;opacity:.9}
+.tcol{flex:1;min-width:0}
+h1{font-size:40px;font-weight:900;letter-spacing:.04em;line-height:1;color:var(--ink)}
+h1 span{color:var(--red)}
+.sub{margin-top:6px;font-size:var(--fs-5);letter-spacing:.22em;color:var(--ink2);font-weight:600}
+.lightrow{display:flex;gap:8px}
+.lightrow button{font:inherit;font-size:var(--fs-5);font-weight:700;letter-spacing:.1em;padding:8px 12px;cursor:pointer;
+  background:transparent;border:2px solid var(--ink);color:var(--ink);box-shadow:3px 3px 0 var(--ink);transition:all .15s}
+.lightrow button:hover{background:var(--ink);color:var(--paper)}
+.lightrow button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+html[data-theme="night"] .lightrow button{border-color:var(--kodak);color:var(--kodak);box-shadow:3px 3px 0 var(--red)}
+html[data-theme="night"] .lightrow button:hover{background:var(--red);color:#fff}
+
+/* 控制台 */
+.deck{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;margin-top:22px;align-items:start}
+.panel{border:3px solid var(--ink);background:var(--paper2);box-shadow:7px 7px 0 color-mix(in srgb, var(--ink) 24%, transparent);padding:16px}
+html[data-theme="night"] .panel{box-shadow:7px 7px 0 color-mix(in srgb, var(--red) 32%, transparent)}
+.ptitle{font-size:var(--fs-5);font-weight:900;letter-spacing:.24em;color:var(--red);margin-bottom:12px;border-bottom:2px solid var(--ink);padding-bottom:6px}
+/* 投药口 */
+.drop{border:3px dashed var(--ink2);background:var(--paper);padding:44px 20px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
+.drop.over{background:color-mix(in srgb, var(--kodak) 22%, var(--paper));border-color:var(--red)}
+.drop .big{font-size:20px;font-weight:900;letter-spacing:.06em}
+.drop .hint{margin-top:8px;font-size:var(--fs-4);color:var(--ink2)}
+.drop .badge{display:inline-block;margin-top:12px;background:var(--kodak);color:var(--ink);font-weight:900;font-size:var(--fs-5);
+  padding:4px 10px;letter-spacing:.12em}
+/* 参数区 */
+.row{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.row label{font-size:var(--fs-4);font-weight:700;letter-spacing:.06em;min-width:74px}
+.row .val{font-weight:900;min-width:44px;text-align:right}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--red);height:26px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.chip{font:inherit;font-size:var(--fs-5);font-weight:700;padding:6px 10px;border:2px solid var(--ink2);background:var(--paper);color:var(--ink2);cursor:pointer;letter-spacing:.04em}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chip.on.red{background:var(--red);border-color:var(--red);color:#fff}
+.note{font-size:var(--fs-5);color:var(--dim);line-height:1.8;margin-top:10px}
+.note b{color:var(--ink2)}
+/* 工单列表 */
+.jobs{display:grid;gap:14px}
+.job{border:2.5px solid var(--ink);background:var(--paper);padding:12px 14px;display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:14px;align-items:center}
+.job .thumb{width:120px;height:90px;object-fit:cover;border:2px solid var(--ink);background:
+  conic-gradient(#ddd 25%, #fff 0 50%, #ddd 0 75%, #fff 0) 0 0/16px 16px}
+.job .meta{min-width:0}
+.job .name{font-weight:800;font-size:var(--fs-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job .nums{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:var(--fs-5);color:var(--ink2)}
+.job .nums b{color:var(--ink);font-weight:800}
+.job .save{display:inline-block;background:var(--ok);color:#fff;font-weight:900;font-size:var(--fs-5);padding:2px 8px;letter-spacing:.06em}
+.job .grow{display:inline-block;background:var(--red);color:#fff;font-weight:900;font-size:var(--fs-5);padding:2px 8px;letter-spacing:.06em}
+.warn{display:inline-block;background:var(--kodak);color:var(--ink);font-weight:800;font-size:11px;padding:2px 8px;margin-top:6px;letter-spacing:.04em}
+.fmt{display:inline-block;border:2px solid var(--ink);font-weight:900;font-size:10px;letter-spacing:.14em;padding:2px 7px;color:var(--ink)}
+.jbtn{font:inherit;font-size:var(--fs-5);font-weight:800;letter-spacing:.08em;padding:9px 14px;cursor:pointer;
+  background:var(--ink);color:var(--paper);border:2px solid var(--ink);box-shadow:3px 3px 0 color-mix(in srgb, var(--ink) 35%, transparent)}
+.jbtn:active{transform:translate(2px,2px);box-shadow:none}
+.jbtn.red{background:var(--red);border-color:var(--red);color:#fff}
+.jcol{display:flex;flex-direction:column;gap:8px}
+.summary{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.summary .tot{font-size:var(--fs-3);font-weight:900}
+.summary .tot b{color:var(--red);font-size:26px}
+.totalbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+/* 对比灯箱 */
+.lightbox{position:fixed;inset:0;z-index:60;background:color-mix(in srgb, var(--ink) 55%, transparent);display:none;align-items:center;justify-content:center;padding:24px}
+.lightbox.show{display:flex}
+.lcard{background:var(--paper);border:4px solid var(--ink);box-shadow:12px 12px 0 var(--red);max-width:min(960px, 94vw);max-height:90vh;padding:18px;display:flex;flex-direction:column;gap:12px}
+.lcard h3{font-size:var(--fs-3);font-weight:900;letter-spacing:.08em}
+.limgs{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0;overflow:auto}
+.limgs figure{min-width:0}
+.limgs img{width:100%;height:auto;display:block;border:2px solid var(--ink)}
+.limgs figcaption{font-size:var(--fs-5);font-weight:700;margin-top:6px;color:var(--ink2);display:flex;justify-content:space-between;gap:8px}
+.lclose{align-self:flex-end}
+/* 规程 */
+.veilhelp{position:fixed;inset:0;z-index:70;background:color-mix(in srgb, var(--ink) 50%, transparent);display:none;align-items:center;justify-content:center;padding:20px}
+.veilhelp.show{display:flex}
+.helpcard{background:var(--paper);border:4px solid var(--ink);box-shadow:12px 12px 0 var(--red);max-width:620px;width:100%;max-height:86vh;overflow:auto;padding:26px 28px}
+.helpcard h2{font-size:26px;font-weight:900;margin-bottom:14px}
+.helpcard h2 span{color:var(--red)}
+.helpcard h3{font-size:var(--fs-4);font-weight:900;letter-spacing:.16em;color:var(--red);margin:16px 0 6px}
+.helpcard p,.helpcard li{font-size:var(--fs-4);line-height:1.9;color:var(--ink2)}
+.helpcard ul{padding-left:18px}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(20px);z-index:80;background:var(--ink);color:var(--paper);padding:10px 22px;font-size:var(--fs-4);font-weight:700;letter-spacing:.1em;opacity:0;transition:all .25s;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.empty{padding:30px;text-align:center;color:var(--dim);font-size:var(--fs-4)}
+@media(max-width:860px){
+  h1{font-size:28px}
+  header{flex-wrap:wrap;row-gap:12px}
+  .lightrow{flex-basis:100%;justify-content:flex-end}
+  .deck{grid-template-columns:minmax(0,1fr)}
+  .job{grid-template-columns:90px minmax(0,1fr)}
+  .job .thumb{width:90px;height:68px}
+  .jcol{grid-column:1 / -1;flex-direction:row;justify-content:flex-end}
+  .limgs{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="film red"></div>
+<div class="wrap">
+  <header>
+    <div class="brand">KODAK<small>PRESSWERK</small></div>
+    <div class="tcol">
+      <h1>冲印房 · <span>图片压缩台</span></h1>
+      <div class="sub">FILM LAB — 1974 — 药水配方随拨杆变化 · 全程暗房内完成 零上传</div>
+    </div>
+    <div class="lightrow">
+      <button id="btnLight">暗房 SAFELIGHT</button>
+      <button id="btnHelp">规程 REZEPT</button>
+    </div>
+  </header>
+  <div class="film"></div>
+
+  <div class="deck">
+    <div>
+      <div class="drop" id="drop">
+        <div class="big">把底片投进药水盘</div>
+        <div class="hint">拖入图片，或点击选取 · 批量 ≤ 30 张 · 单张 ≤ 30MB</div>
+        <div class="badge">JPG / PNG / WEBP / GIF / BMP</div>
+        <input type="file" id="file" multiple accept="image/*" hidden>
+      </div>
+      <div class="jobs" id="jobs" style="margin-top:16px"></div>
+      <div class="summary" id="summary" hidden>
+        <div class="tot">共 <b id="nJobs">0</b> 张</div>
+        <div class="tot">原 <b id="szIn">0</b></div>
+        <div class="tot">出 <b id="szOut">0</b></div>
+        <div class="totalbar">
+          <span class="save" style="background:var(--ok);color:#fff;font-weight:900;font-size:13px;padding:3px 10px" id="szSave">省 0%</span>
+          <button class="jbtn red" id="btnZip">打包下载 ZIP</button>
+          <button class="jbtn" id="btnClear">清盘</button>
+        </div>
+      </div>
+      <div class="empty" id="empty">药水盘空着——投一张截图试试。</div>
+    </div>
+
+    <div class="panel">
+      <div class="ptitle">药水配方 REZEPT</div>
+      <div class="row">
+        <label>相纸</label>
+        <div class="chips" id="fmtChips">
+          <button class="chip on" data-fmt="jpeg">JPG</button>
+          <button class="chip" data-fmt="webp">WEBP</button>
+          <button class="chip" data-fmt="png">PNG 无损</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>药力</label>
+        <input type="range" id="q" min="20" max="100" value="78">
+        <span class="val" id="qVal">78</span>
+      </div>
+      <div class="row">
+        <label>长边</label>
+        <div class="chips" id="sideChips">
+          <button class="chip" data-s="2560">2560</button>
+          <button class="chip on" data-s="1920">1920</button>
+          <button class="chip" data-s="1280">1280</button>
+          <button class="chip" data-s="800">800</button>
+          <button class="chip" data-s="0">原尺寸</button>
+        </div>
+      </div>
+      <div class="note">
+        改配方即整盘重冲。<b>PNG 无损</b>不受药力影响；透明底片冲 JPG 会衬白底并盖<b>黄签</b>提醒，冲 WEBP 保透明。
+        大图按长边缩放，只缩不放。
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lb">
+  <div class="lcard">
+    <h3 id="lbTitle">对冲</h3>
+    <div class="limgs">
+      <figure><img id="lbOrig" alt="原底"><figcaption><span>原底</span><span id="lbOrigSize"></span></figcaption></figure>
+      <figure><img id="lbOut" alt="冲印后"><figcaption><span>冲印后</span><span id="lbOutSize"></span></figcaption></figure>
+    </div>
+    <button class="jbtn lclose" id="lbClose">收灯 SCHLIESSEN</button>
+  </div>
+</div>
+
+<div class="veilhelp" id="veilHelp">
+  <div class="helpcard">
+    <h2>规程 · <span>REZEPT</span></h2>
+    <h3>流程</h3>
+    <p>投图 → 每张出一张冲印工单（原/出体积+压缩率+尺寸+格式徽章）→ 单张下载或整盘打包。改配方（格式/药力/长边）整盘自动重冲。</p>
+    <h3>配方说明</h3>
+    <ul>
+      <li><b>JPG / WEBP</b> 有损：药力（质量）1–100，越低体积越小；WEBP 同药力一般更小且保透明</li>
+      <li><b>PNG 无损</b>：只受长边缩放影响，不重编码画质零损</li>
+      <li><b>长边</b>：按最长边等比缩放，只缩不放；「原尺寸」不缩</li>
+      <li>透明底片冲 JPG 时自动衬白底并盖黄签；要保透明选 WEBP 或 PNG</li>
+    </ul>
+    <h3>暗房守则</h3>
+    <ul>
+      <li>全部显影（解码/缩放/重编码）都在本机浏览器完成，底片不上传任何服务器</li>
+      <li>批量上限 30 张、单张 30MB；超限底片退回</li>
+      <li>打包为标准 ZIP（存储模式），任何解压工具可开</li>
+    </ul>
+    <div style="margin-top:18px"><button class="jbtn red" id="btnClose">收灯 SCHLIESSEN</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==================== 纯函数区 ==================== */
+const W_DOS_TIME = 0x6000, W_DOS_DATE = 0x5d9e;
+const TARGETS = [2560, 1920, 1280, 800, 0];
+function scaleDim(w, h, maxSide){
+  if (!maxSide || maxSide <= 0 || Math.max(w, h) <= maxSide) return [w, h];
+  let nw, nh;
+  if (w >= h){
+    nw = maxSide;
+    nh = Math.max(1, Math.round(h * maxSide / w));
+  } else {
+    nh = maxSide;
+    nw = Math.max(1, Math.round(w * maxSide / h));
+  }
+  return [nw, nh];
+}
+function sniff(b){
+  if (b.length < 12) return null;
+  const u8 = b instanceof Uint8Array ? b : new Uint8Array(b);
+  const s = (arr, off, n) => { for (let i = 0; i < n; i++) if (u8[off + i] !== arr[i]) return false; return true; };
+  if (s([0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A], 0, 8)) return 'image/png';
+  if (s([0xFF,0xD8,0xFF], 0, 3)) return 'image/jpeg';
+  if (s([0x52,0x49,0x46,0x46], 0, 4) && s([0x57,0x45,0x42,0x50], 8, 4)) return 'image/webp';
+  const g = String.fromCharCode(u8[0], u8[1], u8[2]);
+  if (g === 'GIF') return 'image/gif';
+  if (u8[0] === 0x42 && u8[1] === 0x4D) return 'image/bmp';
+  return null;
+}
+function hasAlphaPng(u8){
+  if (sniff(u8) !== 'image/png') return false;
+  const ct = u8[25];
+  if (ct === 4 || ct === 6) return true;
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let i = 8;
+  while (i + 8 <= u8.length){
+    const ln = dv.getUint32(i);
+    const t = String.fromCharCode(u8[i+4], u8[i+5], u8[i+6], u8[i+7]);
+    if (t === 'tRNS') return true;
+    if (t === 'IDAT') break;
+    i += 12 + ln;
+  }
+  return false;
+}
+const CRC_T = (() => {
+  const t = new Int32Array(256);
+  for (let n = 0; n < 256; n++){
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c;
+  }
+  return t;
+})();
+function crc32(buf){
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) c = CRC_T[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files){
+  /* files: [{name: Uint8Array, data: Uint8Array}] → Uint8Array（store 模式，与 oracle 同构） */
+  const parts = [], central = [];
+  let off = 0, n = 0;
+  for (const f of files){
+    const c = crc32(f.data), sz = f.data.length, nl = f.name.length;
+    const lh = new Uint8Array(30 + nl);
+    const dv = new DataView(lh.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true); dv.setUint16(6, 0, true); dv.setUint16(8, 0, true);
+    dv.setUint16(10, W_DOS_TIME, true); dv.setUint16(12, W_DOS_DATE, true);
+    dv.setUint32(14, c, true); dv.setUint32(18, sz, true); dv.setUint32(22, sz, true);
+    dv.setUint16(26, nl, true); dv.setUint16(28, 0, true);
+    lh.set(f.name, 30);
+    parts.push(lh, f.data);
+    const ch = new Uint8Array(46 + nl);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0, true); cv.setUint16(10, 0, true);
+    cv.setUint16(12, W_DOS_TIME, true); cv.setUint16(14, W_DOS_DATE, true);
+    cv.setUint32(16, c, true); cv.setUint32(20, sz, true); cv.setUint32(24, sz, true);
+    cv.setUint16(28, nl, true);
+    cv.setUint16(30, 0, true); cv.setUint16(32, 0, true); cv.setUint16(34, 0, true); cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true); cv.setUint32(42, off, true);
+    ch.set(f.name, 46);
+    central.push(ch);
+    off += lh.length + sz;
+    n++;
+  }
+  let cdSize = 0;
+  for (const ch of central) cdSize += ch.length;
+  const eo = new Uint8Array(22);
+  const ev = new DataView(eo.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true); ev.setUint16(6, 0, true);
+  ev.setUint16(8, n, true); ev.setUint16(10, n, true);
+  ev.setUint32(12, cdSize, true); ev.setUint32(16, off, true);
+  ev.setUint16(20, 0, true);
+  let total = off + cdSize + 22;
+  const out = new Uint8Array(total);
+  let p = 0;
+  for (const b of parts){ out.set(b, p); p += b.length; }
+  for (const ch of central){ out.set(ch, p); p += ch.length; }
+  out.set(eo, p);
+  return out;
+}
+function fmtSize(b){
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(2) + ' MB';
+}
+const DEFAULTS = {
+  'image/png': { fmt: 'webp', q: 82, alphaWarn: true },
+  'image/jpeg': { fmt: 'jpeg', q: 78, alphaWarn: false },
+  'image/webp': { fmt: 'webp', q: 78, alphaWarn: false },
+  'image/gif': { fmt: 'webp', q: 82, alphaWarn: true },
+  'image/bmp': { fmt: 'jpeg', q: 78, alphaWarn: false }
+};
+/* ==================== 纯函数区终 ==================== */
+
+const $ = s => document.querySelector(s);
+let fmt = 'jpeg', quality = 78, maxSide = 1920;
+let jobs = [];      // {file, name, mime, alphaWarn, srcW, srcH, outW, outH, outBlob, outUrl, srcUrl, busy, err}
+let reTimer = 0;
+
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+async function addFiles(list){
+  const fs = Array.from(list).slice(0, 30 - jobs.length);
+  let rejected = 0;
+  for (const f of fs){
+    if (f.size > 30 * 1048576){ rejected++; continue; }
+    const buf = new Uint8Array(await f.arrayBuffer());
+    const mime = sniff(buf);
+    if (!mime){ rejected++; continue; }
+    let bmp;
+    try { bmp = await createImageBitmap(new Blob([buf], { type: mime })); }
+    catch(e){ rejected++; continue; }
+    const alpha = mime === 'image/png' ? hasAlphaPng(buf) : mime === 'image/gif';
+    const job = {
+      file: f, buf, name: f.name.replace(/\.[^.]+$/, '') || 'photo',
+      mime, alpha, alphaWarn: alpha && (fmt === 'jpeg'),
+      srcW: bmp.width, srcH: bmp.height,
+      srcUrl: URL.createObjectURL(f),
+      bmp, outBlob: null, outUrl: null, err: null
+    };
+    jobs.push(job);
+  }
+  if (rejected) toast(`${rejected} 张退件：不支持或超限`);
+  await reprocessAll();
+}
+async function reprocessAll(){
+  clearTimeout(reTimer);
+  reTimer = setTimeout(async () => {
+    for (const j of jobs){
+      j.busy = true;
+      renderJobs();
+      try { await process(j); }
+      catch(e){ j.err = '显影失败：' + (e && e.message || e); }
+      j.busy = false;
+    }
+    renderJobs();
+  }, 60);
+}
+function process(j){
+  return new Promise(resolve => {
+    const [ow, oh] = scaleDim(j.srcW, j.srcH, maxSide);
+    j.outW = ow; j.outH = oh;
+    const cv = document.createElement('canvas');
+    cv.width = ow; cv.height = oh;
+    const c2 = cv.getContext('2d');
+    const lossy = fmt !== 'png';
+    if (lossy && fmt === 'jpeg' && j.alphaWarn){
+      c2.fillStyle = '#ffffff';
+      c2.fillRect(0, 0, ow, oh);
+    }
+    c2.drawImage(j.bmp, 0, 0, ow, oh);
+    const q = lossy ? quality / 100 : undefined;
+    cv.toBlob(blob => {
+      if (j.outUrl) URL.revokeObjectURL(j.outUrl);
+      j.outBlob = blob;
+      j.outUrl = URL.createObjectURL(blob);
+      resolve();
+    }, fmt === 'png' ? 'image/png' : fmt === 'webp' ? 'image/webp' : 'image/jpeg', q);
+  });
+}
+function renderJobs(){
+  const box = $('#jobs');
+  box.innerHTML = '';
+  $('#empty').hidden = jobs.length > 0;
+  $('#summary').hidden = jobs.length === 0;
+  let tin = 0, tout = 0, cnt = 0;
+  jobs.forEach((j, i) => {
+    tin += j.file.size;
+    if (j.outBlob){ tout += j.outBlob.size; cnt++; }
+    const rate = j.outBlob ? Math.round((1 - j.outBlob.size / j.file.size) * 100) : 0;
+    const el = document.createElement('div');
+    el.className = 'job';
+    el.innerHTML = `
+      <img class="thumb" src="${j.outUrl || j.srcUrl}" alt="">
+      <div class="meta">
+        <div class="name">${i + 1}. ${escapeHtml(j.name)}</div>
+        <div class="nums">
+          <span>${j.srcW}×${j.srcH}</span><span>→</span><span><b>${j.outW}×${j.outH}</b></span>
+          <span><b>${fmtSize(j.file.size)}</b> → <b>${j.outBlob ? fmtSize(j.outBlob.size) : '…'}</b></span>
+          ${j.outBlob ? `<span class="${rate > 0 ? 'save' : 'grow'}">${rate > 0 ? '省 ' + rate + '%' : '增 ' + (-rate) + '%'}</span>` : ''}
+          <span class="fmt">${fmt.toUpperCase()}</span>
+        </div>
+        ${j.alphaWarn ? '<div class="warn">黄签：透明底已衬白——保透明请改 WEBP</div>' : ''}
+        ${j.err ? `<div class="warn">${escapeHtml(j.err)}</div>` : ''}
+      </div>
+      <div class="jcol">
+        <button class="jbtn red" data-dl="${i}">下载</button>
+        <button class="jbtn" data-lb="${i}">对冲</button>
+      </div>`;
+    box.appendChild(el);
+  });
+  $('#nJobs').textContent = jobs.length;
+  $('#szIn').textContent = fmtSize(tin);
+  $('#szOut').textContent = fmtSize(tout);
+  $('#szSave').textContent = tin && tout ? `省 ${Math.max(0, Math.round((1 - tout / tin) * 100))}%` : '省 0%';
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+$('#jobs').addEventListener('click', e => {
+  const dl = e.target.dataset.dl, lb = e.target.dataset.lb;
+  if (dl !== undefined){
+    const j = jobs[+dl];
+    if (!j.outBlob) return;
+    const a = document.createElement('a');
+    a.href = j.outUrl;
+    a.download = `${j.name}.${fmt === 'jpeg' ? 'jpg' : fmt}`;
+    a.click();
+  }
+  if (lb !== undefined){
+    const j = jobs[+lb];
+    if (!j.outBlob) return;
+    $('#lbTitle').textContent = `对冲 · ${j.name}`;
+    $('#lbOrig').src = j.srcUrl;
+    $('#lbOut').src = j.outUrl;
+    $('#lbOrigSize').textContent = `${j.srcW}×${j.srcH} · ${fmtSize(j.file.size)}`;
+    $('#lbOutSize').textContent = `${j.outW}×${j.outH} · ${fmtSize(j.outBlob.size)}`;
+    $('#lb').classList.add('show');
+  }
+});
+$('#lbClose').addEventListener('click', () => $('#lb').classList.remove('show'));
+$('#lb').addEventListener('click', e => { if (e.target === e.currentTarget) $('#lb').classList.remove('show'); });
+
+/* 输入 */
+const drop = $('#drop');
+drop.addEventListener('click', () => $('#file').click());
+$('#file').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
+
+/* 配方 */
+$('#fmtChips').addEventListener('click', e => {
+  const f = e.target.dataset.fmt;
+  if (!f) return;
+  fmt = f;
+  document.querySelectorAll('#fmtChips .chip').forEach(c => c.classList.toggle('on', c.dataset.fmt === f));
+  document.querySelectorAll('#fmtChips .chip').forEach(c => c.classList.toggle('red', c.dataset.fmt === f && c.classList.contains('on')));
+  jobs.forEach(j => { j.alphaWarn = j.alpha && fmt === 'jpeg'; });
+  reprocessAll();
+});
+$('#q').addEventListener('input', e => {
+  quality = +e.target.value;
+  $('#qVal').textContent = quality;
+  clearTimeout(reTimer); reTimer = setTimeout(reprocessAll, 400);
+});
+$('#sideChips').addEventListener('click', e => {
+  const sv = e.target.dataset.s;
+  if (sv === undefined) return;
+  maxSide = +sv;
+  document.querySelectorAll('#sideChips .chip').forEach(c => c.classList.toggle('on', c.dataset.s === sv));
+  reprocessAll();
+});
+
+/* 打包 */
+$('#btnZip').addEventListener('click', () => {
+  const done = jobs.filter(j => j.outBlob);
+  if (!done.length){ toast('药水盘空着'); return; }
+  const zfiles = done.map((j, i) => {
+    const ext = fmt === 'jpeg' ? 'jpg' : fmt;
+    const name = new TextEncoder().encode(`${String(i + 1).padStart(2, '0')}-${j.name}.${ext}`);
+    return { name, data: new Uint8Array(j.outBlob.__buf || new Promise(async res => { /* 不会走到 */ })) };
+  });
+  /* toBlob 的 blob 需异步读 buffer——改 async 流程 */
+  (async () => {
+    const list = [];
+    for (let i = 0; i < done.length; i++){
+      const j = done[i];
+      const ext = fmt === 'jpeg' ? 'jpg' : fmt;
+      const buf = new Uint8Array(await j.outBlob.arrayBuffer());
+      list.push({ name: new TextEncoder().encode(`${String(i + 1).padStart(2, '0')}-${j.name}.${ext}`), data: buf });
+    }
+    const zip = zipStore(list);
+    const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'presswerk-batch.zip';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast(`打包 ${list.length} 张 · ${fmtSize(zip.length)}`);
+  })();
+});
+$('#btnClear').addEventListener('click', () => {
+  jobs.forEach(j => { if (j.outUrl) URL.revokeObjectURL(j.outUrl); if (j.srcUrl) URL.revokeObjectURL(j.srcUrl); });
+  jobs = [];
+  renderJobs();
+});
+
+/* 布光 */
+$('#btnLight').addEventListener('click', () => {
+  const h = document.documentElement;
+  h.dataset.theme = h.dataset.theme === 'night' ? 'day' : 'night';
+  $('#btnLight').textContent = h.dataset.theme === 'night' ? '白昼 TAGLICHT' : '暗房 SAFELIGHT';
+});
+$('#btnHelp').addEventListener('click', () => $('#veilHelp').classList.add('show'));
+$('#btnClose').addEventListener('click', () => $('#veilHelp').classList.remove('show'));
+$('#veilHelp').addEventListener('click', e => { if (e.target === e.currentTarget) $('#veilHelp').classList.remove('show'); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){ $('#veilHelp').classList.remove('show'); $('#lb').classList.remove('show'); }
+});
+
+/* 校准接口 */
+window.__rig = {
+  scaleDim, sniff, hasAlphaPng, crc32, zipStore, fmtSize, DEFAULTS,
+  W_DOS_TIME, W_DOS_DATE,
+  cfg: () => ({ fmt, quality, maxSide }),
+  jobs: () => jobs.map(j => ({ name: j.name, mime: j.mime, srcW: j.srcW, srcH: j.srcH,
+    outW: j.outW, outH: j.outH, srcSize: j.file.size, outSize: j.outBlob ? j.outBlob.size : null,
+    alphaWarn: j.alphaWarn, err: j.err })),
+  addFiles
+};
+renderJobs();
+</script>
+</body>
+</html>
