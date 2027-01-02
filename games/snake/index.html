@@ -1,47 +1,579 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-env="day">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>贪吃蛇</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>灵蛇 · SNAKE 1997</title>
+<style>
+:root{
+  --room:#c9c4b6; --room2:#b6b0a0;
+  --shell:#3a3f47; --shell2:#2b2f36; --shellHi:#4d535e;
+  --lcd:#9bb046; --lcdDark:#8a9e3c; --px:#2d3a1e;
+  --key:#484e58; --key2:#33383f;
+  --amber:#e8b04c; --note:#4a4536;
+  --fs-1:clamp(20px,3vw,26px); --fs-4:13px; --fs-5:11px;
+  --mono:'JetBrains Mono','SF Mono',Menlo,Consolas,monospace;
+  --sans:'HarmonyOS Sans SC','PingFang SC','MiSans','Microsoft YaHei',sans-serif;
+}
+html[data-env="night"]{
+  --room:#17181c; --room2:#101114;
+  --shell:#262a31; --shell2:#1b1e24; --shellHi:#383e48;
+  --lcd:#a3b94e;
+  --key:#3c414b; --key2:#2a2e35;
+  --note:#9aa0ac;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--sans); color:var(--shell2); background:var(--room);
+  background-image:radial-gradient(ellipse 130% 100% at 50% 0%, var(--room) 0%, var(--room2) 90%);
+  min-height:100vh; display:flex; flex-direction:column; align-items:center;
+  padding:26px 14px 46px; line-height:1.6;
+}
+/* ===== 手持机 ===== */
+.handy{
+  width:min(430px, 100%); border-radius:34px 34px 44px 44px;
+  background:linear-gradient(178deg, var(--shellHi) 0%, var(--shell) 26%, var(--shell2) 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.16), inset 0 -3px 0 rgba(0,0,0,.4),
+    0 2px 0 rgba(0,0,0,.25), 0 22px 44px -18px rgba(0,0,0,.5);
+  padding:20px 18px 26px; user-select:none;
+}
+.brand{display:flex;align-items:baseline;justify-content:space-between;padding:2px 8px 10px}
+.brand b{font-family:var(--mono);font-size:var(--fs-1);letter-spacing:.3em;color:#b9bfca;font-weight:700}
+.brand span{font-family:var(--mono);font-size:var(--fs-5);letter-spacing:.22em;color:#8b91a0}
+/* ===== LCD ===== */
+.lcdFrame{
+  border-radius:10px; padding:10px; background:#22252b;
+  box-shadow:inset 0 3px 8px rgba(0,0,0,.7), inset 0 -1px 0 rgba(255,255,255,.08);
+}
+.lcd{
+  position:relative; border-radius:4px; background:var(--lcd); overflow:hidden;
+  box-shadow:inset 0 2px 10px rgba(0,0,0,.32);
+}
+.lcd canvas{display:block;width:100%;image-rendering:pixelated}
+.lcd::after{ /* LCD 格栅+玻璃反光 */
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:
+    repeating-linear-gradient(0deg, rgba(45,58,30,.055) 0 1px, transparent 1px 3px),
+    linear-gradient(115deg, rgba(255,255,255,.14) 0%, transparent 26%);
+}
+/* ===== 机身控件 ===== */
+.deck{display:flex;align-items:center;justify-content:space-between;margin-top:22px;gap:10px}
+.dpad{position:relative;width:158px;height:158px;flex:none}
+.dpad button{
+  position:absolute;width:54px;height:54px;border:none;border-radius:12px;
+  background:linear-gradient(178deg, var(--key) 0%, var(--key2) 100%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.18), inset 0 -2px 0 rgba(0,0,0,.35), 0 3px 0 rgba(0,0,0,.35);
+  color:#a9afba; font-size:17px; font-family:var(--mono); cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .06s;
+}
+.dpad button:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.1), 0 1px 0 rgba(0,0,0,.3)}
+.dpad .u{top:0;left:52px}.dpad .d{bottom:0;left:52px}
+.dpad .l{left:0;top:52px}.dpad .r{right:0;top:52px}
+.dpad .c{
+  left:52px;top:52px;border-radius:50%;background:linear-gradient(178deg, #565d69 0%, #3d424b 100%);
+  color:#c3c9d4;font-size:11px;letter-spacing:.1em;
+}
+.side{display:flex;flex-direction:column;gap:12px;align-items:stretch;flex:1;max-width:170px}
+.lvlBox{
+  border-radius:10px;padding:9px 12px;background:var(--shell2);
+  box-shadow:inset 0 2px 5px rgba(0,0,0,.45);
+}
+.lvlBox label{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.24em;color:#8b91a0;margin-bottom:5px}
+.lvlBox input{width:100%;accent-color:var(--amber)}
+.lvlBox .lv{text-align:right;font-family:var(--mono);font-size:15px;color:var(--amber)}
+.switches{display:flex;gap:8px}
+.switches button{
+  flex:1;border:none;border-radius:8px;padding:8px 4px;cursor:pointer;
+  background:linear-gradient(178deg, var(--key) 0%, var(--key2) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.15), 0 2px 0 rgba(0,0,0,.35);
+  color:#a9afba;font-family:var(--mono);font-size:10px;letter-spacing:.16em;
+}
+.switches button:active{transform:translateY(1px)}
+.switches button.on{color:var(--amber)}
+.plate{
+  margin-top:16px;text-align:center;font-family:var(--mono);font-size:10px;
+  letter-spacing:.3em;color:#7d8391;
+}
+/* ===== 页脚说明 ===== */
+.notes{max-width:430px;margin-top:22px;font-size:var(--fs-4);color:var(--note)}
+.notes b{color:var(--note);font-weight:700}
+.envBar{position:fixed;top:14px;right:14px;z-index:5}
+.envBar button{
+  border:1px solid rgba(120,120,110,.5);background:color-mix(in srgb, var(--room) 82%, transparent);
+  color:inherit;font-family:var(--mono);font-size:10px;letter-spacing:.2em;padding:6px 12px;cursor:pointer;border-radius:6px;
+}
+.envBar button:hover{background:color-mix(in srgb, var(--room2) 60%, transparent)}
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+  background:var(--shell2);color:#c8ced9;font-family:var(--mono);font-size:var(--fs-4);
+  letter-spacing:.14em;padding:9px 20px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;border-radius:8px;
+}
+.toast.show{opacity:1}
+@media (max-width:420px){
+  body{padding:16px 8px 30px}
+  .handy{padding:14px 12px 18px;border-radius:26px}
+  .dpad{width:142px;height:142px}
+  .dpad button{width:48px;height:48px}
+  .dpad .u,.dpad .d{left:47px}.dpad .l,.dpad .r{top:47px}
+  .dpad .c{left:47px;top:47px}
+  .envBar{position:static;margin-bottom:10px}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
 </head>
 <body>
-  <div id="wrap">
-    <div id="bar">
-      <div>分数 <span id="score">0</span></div>
-      <div class="best">最高 <span id="best">0</span></div>
-      <button class="gapi-chip" id="userChip" title="账号"></button>
-      <button class="gapi-lb" id="lbBtn" title="云端排行榜">🏆</button>
+<div class="envBar"><button id="btnEnv">夜灯 NIGHT</button></div>
+
+<div class="handy">
+  <div class="brand"><b>SNAKE</b><span>MONO LCD · 1997</span></div>
+  <div class="lcdFrame">
+    <div class="lcd"><canvas id="lcd" width="234" height="152"></canvas></div>
+  </div>
+  <div class="deck">
+    <div class="dpad">
+      <button class="u" data-d="U" aria-label="上">▲</button>
+      <button class="l" data-d="L" aria-label="左">◀</button>
+      <button class="c" id="btnOk" aria-label="确认">OK</button>
+      <button class="r" data-d="R" aria-label="右">▶</button>
+      <button class="d" data-d="D" aria-label="下">▼</button>
     </div>
-    <div id="stage">
-      <canvas id="c"></canvas>
-      <div id="combo"></div>
-      <div id="overlay">
-        <h1 id="title">贪吃蛇</h1>
-        <p id="msg">方向键 / WASD 控制移动<br>空格 开始</p>
-        <button id="btn">开始游戏</button>
+    <div class="side">
+      <div class="lvlBox">
+        <label>LEVEL · 爬速</label>
+        <input type="range" id="lvlR" min="1" max="9" step="1" value="5" aria-label="速度等级">
+        <div class="lv" id="lvV">5</div>
+      </div>
+      <div class="switches">
+        <button id="btnSnd" class="on">SND</button>
+        <button id="btnPause">PAUSE</button>
       </div>
     </div>
-    <div class="hint">按 <kbd>空格</kbd> 开始 / 暂停 &nbsp;|&nbsp; <kbd>↑↓←→</kbd> 或 <kbd>WASD</kbd> 移动 &nbsp;|&nbsp; <kbd>R</kbd> 重开</div>
-    <div class="dpad" id="dpad">
-      <button class="up" data-dx="0" data-dy="-1">▲</button>
-      <button class="left" data-dx="-1" data-dy="0">◀</button>
-      <button class="down" data-dx="0" data-dy="1">▼</button>
-      <button class="right" data-dx="1" data-dy="0">▶</button>
-    </div>
   </div>
-  <div id="setPanel">
-    <div class="ttl">移动速度</div>
-    <div class="now" id="speedNow">普通</div>
-    <div class="opts" id="speedOpts"></div>
-    <div class="sep"></div>
-    <div id="wrapOpt">穿墙: 关</div>
-    <div class="sep"></div>
-    <button id="themeBtn">主题</button>
-  </div>
-  <button id="setBtn" aria-label="设置">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-  </button>
-  <script type="module" src="/src/main.js"></script>
+  <div class="plate">DIR PAD · SWIPE LCD · 空格 OK · P 暂停</div>
+</div>
+
+<div class="notes">
+  <b>玩法</b>：方向键或屏上滑动转向，吃到闪点蛇身加长、得分＝爬速等级；撞墙或咬到自己即断机。LCD 菜单里上下选速度、OK 开局，游戏中按 OK 暂停。
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==================== 纯函数区 ==================== */
+'use strict';
+const W = 26, H = 16;
+const DIRS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
+const OPP = { U: 'D', D: 'U', L: 'R', R: 'L' };
+const DIR_ORDER = ['U', 'D', 'L', 'R'];
+
+function mulberry32(a){
+  a |= 0;
+  return function(){
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t = (t ^ (t + Math.imul(t ^ (t >>> 7), t | 61)));
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function newGame(seed, level){
+  return {
+    seed, level, rnd: mulberry32(seed),
+    body: [[8, 8], [7, 8], [6, 8]],
+    dir: 'R', dirQueue: [],
+    food: null, score: 0, alive: true, over: false,
+    eaten: 0,
+  };
+}
+function spawnFood(g){
+  const occ = new Set(g.body.map(p => p[0] + ',' + p[1]));
+  for (;;){
+    const x = Math.floor(g.rnd() * W) % W;
+    const y = Math.floor(g.rnd() * H) % H;
+    if (!occ.has(x + ',' + y)){ g.food = [x, y]; return g.food; }
+  }
+}
+function turn(g, d){
+  const ref = g.dirQueue.length ? g.dirQueue[g.dirQueue.length - 1] : g.dir;
+  if (d === OPP[ref]) return;
+  if (d !== ref && g.dirQueue.length < 2) g.dirQueue.push(d);
+}
+function tick(g){
+  if (!g.alive) return { died: true };
+  if (g.dirQueue.length) g.dir = g.dirQueue.shift();
+  const [dx, dy] = DIRS[g.dir];
+  const [hx, hy] = g.body[0];
+  const nx = hx + dx, ny = hy + dy;
+  if (nx < 0 || nx >= W || ny < 0 || ny >= H){
+    g.alive = false; g.over = true;
+    return { died: true, cause: 'wall' };
+  }
+  const ate = g.food && g.food[0] === nx && g.food[1] === ny;
+  const body = ate ? g.body : g.body.slice(0, -1);
+  const occ = new Set(body.map(p => p[0] + ',' + p[1]));
+  if (occ.has(nx + ',' + ny)){
+    g.alive = false; g.over = true;
+    return { died: true, cause: 'self' };
+  }
+  g.body.unshift([nx, ny]);
+  const ev = { died: false };
+  if (ate){
+    g.eaten++;
+    g.score += g.level;
+    ev.ate = true;
+    if (g.body.length >= W * H - 1){ g.over = true; ev.win = true; }
+    else spawnFood(g);
+  } else {
+    g.body.pop();
+  }
+  return ev;
+}
+function aiPick(g){
+  if (!g.food) return g.dir;
+  const [fx, fy] = g.food;
+  const [hx, hy] = g.body[0];
+  const cands = DIR_ORDER.slice().sort((a, b) => {
+    const da = Math.abs(hx + DIRS[a][0] - fx) + Math.abs(hy + DIRS[a][1] - fy);
+    const db = Math.abs(hx + DIRS[b][0] - fx) + Math.abs(hy + DIRS[b][1] - fy);
+    if (da !== db) return da - db;
+    return DIR_ORDER.indexOf(a) - DIR_ORDER.indexOf(b);
+  });
+  for (const d of cands){
+    if (d === OPP[g.dir]) continue;
+    const nx = hx + DIRS[d][0], ny = hy + DIRS[d][1];
+    if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+    const body = g.body.slice(0, -1).map(p => p[0] + ',' + p[1]);
+    if (body.includes(nx + ',' + ny)) continue;
+    return d;
+  }
+  return g.dir;
+}
+function aiGame(seed, level, maxFrames){
+  const g = newGame(seed, level);
+  spawnFood(g);
+  let f = 0;
+  const trace = [];
+  while (!g.over && f < (maxFrames || 20000)){
+    turn(g, aiPick(g));
+    const ev = tick(g);
+    f++;
+    if (f % 25 === 0 || ev.died)
+      trace.push({ f, score: g.score, eaten: g.eaten, len: g.body.length,
+                   head: g.body[0].slice(), alive: g.alive });
+  }
+  return [g, trace];
+}
+/* ==================== 纯函数区终 ==================== */
+
+const $ = s => document.querySelector(s);
+const cv = $('#lcd'), ctx = cv.getContext('2d');
+const PXW = cv.width, PXH = cv.height;
+/* LCD 像素布局：状态栏 16px + 网格区。cell 由画布宽定 */
+const CELL = PXW / W;                 // 9px
+const GRID_Y = 20;                    // 状态栏高
+const GRID_H = H * (CELL - 1) + 1;    // 网格实际占高
+const C_LCD = () => getComputedStyle(document.documentElement).getPropertyValue('--lcd').trim() || '#9bb046';
+const C_PX = '#2d3a1e';
+
+let phase = 'menu';        // menu | run | pause | dying | over
+let G = null;
+let hi = +(localStorage.getItem('snake-lcd-hi') || 0);
+let menuSel = 0;           // 0 NEW GAME, 1 LEVEL
+let soundOn = true;
+let dieBlink = 0, blinkT = 0, foodBlink = 0;
+let loopTimer = null, frameT = 0;
+
+/* LCD 像素字 3x5 */
+const FONT = {
+  '0': ['111','101','101','101','111'], '1': ['010','110','010','010','111'],
+  '2': ['111','001','111','100','111'], '3': ['111','001','111','001','111'],
+  '4': ['101','101','111','001','001'], '5': ['111','100','111','001','111'],
+  '6': ['111','100','111','101','111'], '7': ['111','001','010','010','010'],
+  '8': ['111','101','111','101','111'], '9': ['111','101','111','001','111'],
+  'A': ['111','101','111','101','101'], 'B': ['110','101','110','101','110'],
+  'C': ['111','100','100','100','111'], 'D': ['110','101','101','101','110'],
+  'E': ['111','100','111','100','111'], 'F': ['111','100','111','100','100'],
+  'G': ['111','100','101','101','111'], 'H': ['101','101','111','101','101'],
+  'I': ['111','010','010','010','111'], 'K': ['101','101','110','101','101'],
+  'L': ['100','100','100','100','111'], 'M': ['101','111','111','101','101'],
+  'N': ['101','111','111','111','101'], 'O': ['111','101','101','101','111'],
+  'P': ['111','101','111','100','100'], 'R': ['111','101','110','101','101'],
+  'S': ['111','100','111','001','111'], 'T': ['111','010','010','010','010'],
+  'U': ['101','101','101','101','111'], 'V': ['101','101','101','101','010'],
+  'W': ['101','101','111','111','101'], 'Y': ['101','101','111','010','010'],
+  ' ': ['000','000','000','000','000'], '.': ['000','000','000','000','010'],
+  '-': ['000','000','111','000','000'], '·': ['000','000','010','000','000'],
+};
+function pxText(str, x, y){
+  ctx.fillStyle = C_PX;
+  let cx = x;
+  for (const ch of str.toUpperCase()){
+    const gl = FONT[ch] || FONT[' '];
+    for (let r = 0; r < 5; r++)
+      for (let c = 0; c < 3; c++)
+        if (gl[r][c] === '1') ctx.fillRect(cx + c * 2, y + r * 2, 2, 2);
+    cx += 8;
+  }
+  return cx;
+}
+function pxRect(gx, gy, w, h){
+  ctx.fillStyle = C_PX;
+  ctx.fillRect(GRID_X0 + gx * CELL + 1, GRID_Y + gy * CELL + 1, w, h);
+}
+const GRID_X0 = 0;
+function cellRect(gx, gy, pad){
+  const s = CELL - 1 - pad * 2;
+  ctx.fillStyle = C_PX;
+  ctx.fillRect(GRID_X0 + gx * CELL + 1 + pad, GRID_Y + gy * CELL + 1 + pad, s, s);
+}
+
+function render(){
+  ctx.fillStyle = C_LCD();
+  ctx.fillRect(0, 0, PXW, PXH);
+  if (phase === 'menu'){ renderMenu(); return; }
+  if (phase === 'over'){ renderOver(); return; }
+  // 状态栏
+  pxText('SCORE ' + String(G.score).padStart(4, '0'), 6, 4);
+  pxText('HI' + String(hi).padStart(4, '0'), 118, 4);
+  pxText('LV' + G.level, 186, 4);
+  ctx.fillStyle = C_PX;
+  ctx.fillRect(0, 17, PXW, 1.5);
+  // 网格边框
+  ctx.fillStyle = C_PX;
+  ctx.fillRect(0, GRID_Y - 1, PXW, 1);
+  ctx.fillRect(0, GRID_Y + GRID_H, PXW, 1);
+  if (phase === 'pause'){
+    pxText('PAUSE', PXW / 2 - 26, GRID_Y + 30);
+    return;
+  }
+  // 食物闪烁
+  if (G.food && (foodBlink % 2 === 0))
+    cellRect(G.food[0], G.food[1], 1);
+  // 蛇
+  const blink = phase === 'dying';
+  if (!blink || (blinkT % 2 === 0)){
+    G.body.forEach((p, i) => {
+      cellRect(p[0], p[1], 0);
+      if (i === 0){ /* 眼点 */ }
+    });
+  }
+  if (phase === 'over2'){ renderOver(); }
+}
+
+function renderMenu(){
+  pxText('SNAKE', 84, 16);
+  pxText('MONO LCD 1997', 60, 32);
+  ctx.fillStyle = C_PX;
+  ctx.fillRect(0, 50, PXW, 1.5);
+  const items = [
+    ['NEW GAME', 'OK 开局'],
+    ['LEVEL  ' + $('#lvlR').value, '滑轮调速'],
+  ];
+  items.forEach((it, i) => {
+    const y = 66 + i * 26;
+    if (menuSel === i){
+      ctx.fillStyle = C_PX;
+      ctx.fillRect(10, y - 4, PXW - 20, 24);
+      ctx.fillStyle = C_LCD();
+    } else ctx.fillStyle = C_PX;
+    const s = (menuSel === i ? '▸ ' : '  ') + it[0];
+    let cx = 16;
+    for (const ch of s.toUpperCase()){
+      const gl = FONT[ch] || FONT[' '];
+      for (let r = 0; r < 5; r++)
+        for (let c = 0; c < 3; c++)
+          if (gl[r][c] === '1') ctx.fillRect(cx + c * 2, y + r * 2, 2, 2);
+      cx += 8;
+    }
+  });
+  pxText('HI-SCORE ' + String(hi).padStart(4, '0'), 40, 128);
+}
+
+function renderOver(){
+  ctx.fillStyle = C_PX;
+  ctx.fillRect(0, 0, PXW, PXH);
+  ctx.fillStyle = C_LCD();
+  const inv = (x, y, s) => { ctx.fillStyle = C_LCD(); ctx.fillRect(x, y, s, s * (s > 2 ? 1 : 1)); };
+  // 反色像素字：先画字再挖
+  ctx.fillStyle = C_LCD();
+  const invText = (str, x, y) => {
+    let cx = x;
+    for (const ch of str.toUpperCase()){
+      const gl = FONT[ch] || FONT[' '];
+      for (let r = 0; r < 5; r++)
+        for (let c = 0; c < 3; c++)
+          if (gl[r][c] === '1') ctx.fillRect(cx + c * 2, y + r * 2, 2, 2);
+      cx += 8;
+    }
+  };
+  invText('GAME OVER', 62, 30);
+  ctx.fillStyle = C_PX;
+  pxText('SCORE ' + String(G ? G.score : 0).padStart(4, '0'), 66, 68);
+  pxText('HI    ' + String(hi).padStart(4, '0'), 66, 86);
+  pxText('OK = AGAIN', 58, 116);
+}
+
+/* 蜂鸣 */
+let AC = null;
+function beep(freq, dur){
+  if (!soundOn) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), gn = AC.createGain();
+    o.type = 'square'; o.frequency.value = freq;
+    gn.gain.value = 0.04;
+    gn.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + dur);
+    o.connect(gn).connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + dur);
+  } catch {}
+}
+
+/* 游戏循环 */
+function startGame(){
+  G = newGame(Math.floor(Math.random() * 1e9), +$('#lvlR').value);
+  spawnFood(G);
+  phase = 'run';
+  frameT = 0; foodBlink = 0;
+  if (loopTimer) clearInterval(loopTimer);
+  const ms = 430 - G.level * 35;
+  loopTimer = setInterval(() => {
+    foodBlink++;
+    if (phase === 'run'){
+      frameT++;
+      const ev = tick(G);
+      if (ev.ate) beep(880, 0.05);
+      if (ev.died){
+        phase = 'dying';
+        beep(200, 0.4);
+        dieBlink = 0;
+      }
+      render();
+    } else if (phase === 'dying'){
+      blinkT++;
+      if (blinkT % 2 === 0) dieBlink++;
+      render();
+      if (dieBlink >= 6){
+        phase = 'over';
+        if (G.score > hi){ hi = G.score; localStorage.setItem('snake-lcd-hi', hi); }
+        render();
+      }
+    } else {
+      render();
+    }
+  }, Math.max(90, ms));
+  render();
+}
+function togglePause(){
+  if (phase === 'run'){ phase = 'pause'; render(); }
+  else if (phase === 'pause'){ phase = 'run'; render(); }
+}
+function menuOk(){
+  beep(660, 0.04);
+  startGame();
+}
+
+/* 输入 */
+const KEYMAP = {
+  ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R',
+  w: 'U', s: 'D', a: 'L', d: 'R',
+};
+document.addEventListener('keydown', e => {
+  if (e.key === 'p' || e.key === 'P'){
+    togglePause();
+    e.preventDefault();
+    return;
+  }
+  if (phase === 'menu'){
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown'){
+      menuSel = menuSel === 0 ? 1 : 0;
+      beep(520, 0.03);
+      render();
+      e.preventDefault();
+    } else if (e.key === ' ' || e.key === 'Enter'){
+      menuOk();
+      e.preventDefault();
+    }
+    return;
+  }
+  if (e.key === ' ' || e.key === 'Enter'){
+    if (phase === 'over') startGame();
+    else if (phase === 'run' || phase === 'pause') togglePause();
+    e.preventDefault();
+    return;
+  }
+  const d = KEYMAP[e.key];
+  if (d && G && (phase === 'run')){
+    turn(G, d);
+    e.preventDefault();
+  }
+});
+/* 机身十字键 */
+for (const b of document.querySelectorAll('.dpad [data-d]')){
+  const d = b.dataset.d;
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (phase === 'menu'){ menuSel = menuSel === 0 ? 1 : 0; render(); return; }
+    if (G && phase === 'run') turn(G, d);
+  });
+}
+$('#btnOk').addEventListener('click', () => {
+  if (phase === 'menu') menuOk();
+  else if (phase === 'over') startGame();
+  else togglePause();
+});
+$('#btnPause').addEventListener('click', () => {
+  if (phase === 'run' || phase === 'pause') togglePause();
+});
+$('#btnSnd').addEventListener('click', function(){
+  soundOn = !soundOn;
+  this.classList.toggle('on', soundOn);
+  this.textContent = soundOn ? 'SND' : 'MUTE';
+});
+$('#lvlR').addEventListener('input', function(){
+  $('#lvV').textContent = this.value;
+  if (phase === 'menu') render();
+});
+/* LCD 划动转向 */
+let tStart = null;
+const lcdEl = document.querySelector('.lcd');
+lcdEl.addEventListener('pointerdown', e => { tStart = [e.clientX, e.clientY]; });
+lcdEl.addEventListener('pointerup', e => {
+  if (!tStart) return;
+  const dx = e.clientX - tStart[0], dy = e.clientY - tStart[1];
+  tStart = null;
+  if (!G || phase !== 'run') return;
+  if (Math.abs(dx) < 18 && Math.abs(dy) < 18) return;
+  turn(G, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'));
+});
+/* 环境光 */
+$('#btnEnv').addEventListener('click', function(){
+  const night = document.documentElement.dataset.env === 'night';
+  document.documentElement.dataset.env = night ? 'day' : 'night';
+  this.textContent = night ? '夜灯 NIGHT' : '日光 DAY';
+  render();
+});
+
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+/* __rig 校准接口 */
+window.__rig = {
+  W, H, DIRS, OPP, mulberry32, newGame, spawnFood, turn, tick, aiPick, aiGame,
+  state(){ return { phase, score: G ? G.score : 0, eaten: G ? G.eaten : 0,
+    alive: G ? G.alive : null, level: G ? G.level : +$('#lvlR').value, hi }; },
+  setPhase(p){ phase = p; },
+  getG(){ return G; },
+  setG(g){ G = g; },
+};
+render();
+</script>
 </body>
 </html>
